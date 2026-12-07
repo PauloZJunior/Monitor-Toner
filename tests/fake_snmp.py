@@ -26,11 +26,16 @@ def _enc_valor(v):
 
 
 class FakeSnmpAgent:
-    def __init__(self, mib, v1_only=False, max_varbinds=None, lixo_antes=False, host="127.0.0.1"):
+    def __init__(self, mib, v1_only=False, max_varbinds=None, lixo_antes=False, host="127.0.0.1",
+                 gen_err_oids=(), sempre_erro=False, erro_status=5, erro_indice_zero=False):
         self.mib = {k.strip("."): v for k, v in mib.items()}
         self.v1_only = v1_only
         self.max_varbinds = max_varbinds
         self.lixo_antes = lixo_antes   # manda antes uma resposta com request-id errado
+        self.gen_err_oids = {o.strip(".") for o in gen_err_oids}   # OIDs que fazem o agente responder genErr (5)
+        self.erro_status = erro_status                                # código devolvido (5 = genErr, 2 = noSuchName)
+        self.erro_indice_zero = erro_indice_zero                      # como a Ricoh: erro sem apontar o OID culpado
+        self.sempre_erro = sempre_erro                               # responde genErr a QUALQUER pedido
         self.pacotes = 0               # nº de pacotes recebidos (para medir round trips)
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind((host, 0))
@@ -104,6 +109,11 @@ class FakeSnmpAgent:
 
             if self.max_varbinds and len(oids) > self.max_varbinds:
                 self.sock.sendto(self._resposta(versao, comm, rid, 1, 0, b""), addr)
+                continue
+
+            ruins = [i for i, o in enumerate(oids, start=1) if o in self.gen_err_oids]
+            if self.sempre_erro or ruins:
+                self.sock.sendto(self._resposta(versao, comm, rid, self.erro_status, 0 if self.erro_indice_zero else (ruins[0] if ruins else 1), b""), addr)
                 continue
 
             vbs = b""

@@ -89,7 +89,7 @@ def _respondeu(v):
     teste era "sysName preenchido": impressoras como a Ricoh SP 3710SF respondem em
     poucos milissegundos, mas com sysName em branco, e apareciam como offline.
     """
-    return any(x is not None for x in v.values())
+    return bool(getattr(v, "respondeu", False)) or any(x is not None for x in v.values())
 
 
 def _mac_valido(mac):
