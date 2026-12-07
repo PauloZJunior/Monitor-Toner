@@ -288,6 +288,12 @@ def _transact(ip, community, oids, version, timeout, port):
         return None
 
 
+class Respostas(dict):
+    """{oid: valor|None} + `.respondeu`: True se o host respondeu ALGUMA coisa ao SNMP
+    (mesmo com erro ou valores vazios). False = ficou mudo (offline / SNMP desligado)."""
+    respondeu = False
+
+
 def _normalizar(valor):
     return None if valor in _NO_SUCH else valor
 
@@ -332,7 +338,21 @@ def _get_chunk(ip, community, oids, timeout, port, retries):
                         resultado[oid] = _normalizar(v)
             return resultado, respondeu
 
-        if err_status == 1 and len(pendentes) > 1:  # tooBig → divide ao meio
+        # noSuchName (2) com o índice do OID culpado: remove só ele e repete com os demais.
+        if err_status == 2 and 1 <= err_index <= len(pendentes):
+            tentativas_erro += 1
+            if tentativas_erro > 16:
+                return resultado, respondeu
+            pendentes.pop(err_index - 1)   # OID inexistente: fica None
+            if not pendentes:
+                return resultado, respondeu
+            continue
+
+        # Qualquer outro erro — tooBig (1), genErr (5), ou noSuchName SEM índice válido (a Ricoh
+        # SP 3710SF responde "erro 2, índice 0" quando falta UM OID, ex.: nº de série): divide o
+        # pacote ao meio até isolar o culpado, em vez de perder TODOS os valores. Um OID sozinho
+        # com erro fica None.
+        if len(pendentes) > 1:
             meio = len(pendentes) // 2
             r1, _ = _get_chunk(ip, community, pendentes[:meio], timeout, port, retries)
             r2, _ = _get_chunk(ip, community, pendentes[meio:], timeout, port, retries)
@@ -340,17 +360,7 @@ def _get_chunk(ip, community, oids, timeout, port, retries):
             resultado.update(r2)
             return resultado, True
 
-        if err_status == 2 and len(pendentes) >= 1:  # noSuchName (SNMPv1)
-            tentativas_erro += 1
-            if tentativas_erro > 16:
-                return resultado, respondeu
-            if 1 <= err_index <= len(pendentes):
-                pendentes.pop(err_index - 1)   # OID inexistente: fica None
-            else:
-                return resultado, respondeu
-            continue
-
-        return resultado, respondeu  # outro erro: desiste (valores None)
+        return resultado, respondeu  # um OID só e com erro: fica None
 
     return resultado, respondeu
 
@@ -362,11 +372,13 @@ def snmp_get_many(ip, community, oids, timeout=2, port=161, retries=1, chunk_siz
     retries = tentativas EXTRAS após um timeout (0 = tenta uma vez só).
     """
     oids = list(dict.fromkeys(oids))  # sem duplicados, mantém a ordem
-    resultado = {}
+    resultado = Respostas()
     for i in range(0, len(oids), chunk_size):
         parte = oids[i:i + chunk_size]
         parcial, respondeu = _get_chunk(ip, community, parte, timeout, port, retries)
         resultado.update(parcial)
+        if respondeu:
+            resultado.respondeu = True
         # Host mudo: não gasta mais timeouts nos blocos seguintes.
         if not respondeu:
             for oid in oids[i + chunk_size:]:

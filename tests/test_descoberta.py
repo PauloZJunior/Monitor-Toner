@@ -159,3 +159,80 @@ def test_etiqueta_sem_tcp_mas_com_sysname_vazio_e_online(amb, monkeypatch):
     amb({SYS: "", DESCR: "ZTC ZD421"}, "127.0.0.1")
     database.criar_impressora({"nome": "Z", "ip": "127.0.0.1", "tipo": "etiqueta"})
     assert varrer()["Z"]["status"] == "online"
+
+
+# ───────────── agentes que respondem ERRO (genErr), comum em Ricoh ─────────────
+def test_um_oid_nao_suportado_nao_derruba_o_pacote_inteiro(amb, monkeypatch):
+    # o agente responde genErr se o pacote contiver ifPhysAddress.2; os outros OIDs precisam chegar
+    ag = FakeSnmpAgent({SYS: "", DESCR: "RICOH SP 3710SF", SERIAL: "E123456", MAC1: MAC_BYTES,
+                        f"{D}.1": "Black Toner", f"{MX}.1": 100, f"{CU}.1": 12},
+                       host="127.0.0.1", gen_err_oids=[MAC2])
+    try:
+        portas = {"127.0.0.1": ag.port}
+        orig = snmp_raw.snmp_get_many
+        wrap = lambda ip, c, oids, timeout=2, port=161, **k: orig(ip, c, oids, timeout=timeout, port=portas.get(ip, 1), **k)
+        monkeypatch.setattr(scanner, "snmp_get_many", wrap)
+        monkeypatch.setattr(toner, "snmp_get_many", wrap)
+        database.criar_impressora({"nome": "Ricoh", "ip": "127.0.0.1", "modelo": "Ricoh SP 3710SF"})
+        r = varrer()["Ricoh"]
+        assert r["status"] == "online"
+        assert r["serial"] == "E123456" and r["mac"] == "00:1B:A9:12:34:56"
+    finally:
+        ag.close()
+
+
+def test_agente_que_so_responde_erro_aparece_online_sem_dados_e_nao_offline(amb, monkeypatch):
+    ag = FakeSnmpAgent({SYS: "x"}, host="127.0.0.1", sempre_erro=True)
+    try:
+        portas = {"127.0.0.1": ag.port}
+        orig = snmp_raw.snmp_get_many
+        wrap = lambda ip, c, oids, timeout=2, port=161, **k: orig(ip, c, oids, timeout=timeout, port=portas.get(ip, 1), **k)
+        monkeypatch.setattr(scanner, "snmp_get_many", wrap)
+        monkeypatch.setattr(toner, "snmp_get_many", wrap)
+        database.criar_impressora({"nome": "Erro", "ip": "127.0.0.1", "modelo": "Ricoh SP 3710SF"})
+        r = varrer()["Erro"]
+        assert r["status"] == "online" and r["cor_status"] == "sem_dados"
+    finally:
+        ag.close()
+
+
+def test_snmp_get_many_marca_respondeu_so_quando_o_host_fala():
+    with FakeSnmpAgent({}, sempre_erro=True) as ag:
+        assert snmp_raw.snmp_get_many("127.0.0.1", "public", [SYS], timeout=0.5, port=ag.port, retries=0).respondeu
+    assert not snmp_raw.snmp_get_many("127.0.0.1", "public", [SYS], timeout=0.3, port=1, retries=0).respondeu
+
+
+# ───────────── Ricoh SP 3710SF: "erro 2, índice 0" quando falta o nº de série ─────────────
+def _agente_ricoh(portas_monitor, monkeypatch):
+    """Imita o comportamento medido na impressora real (v2c, noSuchName sem índice para o serial)."""
+    ag = FakeSnmpAgent({SYS: "SP 3710SF", DESCR: "RICOH SP 3710SF V1.03 / RICOH Network Printer C model",
+                        HRDESCR: "RICOH SP 3710SF", MAC1: MAC_BYTES,
+                        f"{D}.1": "Black Toner", f"{MX}.1": 100, f"{CU}.1": 3},
+                       host="127.0.0.1", gen_err_oids=[SERIAL], erro_status=2, erro_indice_zero=True)
+    portas = {"127.0.0.1": ag.port}
+    orig = snmp_raw.snmp_get_many
+    wrap = lambda ip, c, oids, timeout=2, port=161, **k: orig(ip, c, oids, timeout=timeout, port=portas.get(ip, 1), **k)
+    monkeypatch.setattr(scanner, "snmp_get_many", wrap)
+    monkeypatch.setattr(toner, "snmp_get_many", wrap)
+    return ag
+
+
+def test_ricoh_erro2_indice0_nao_zera_o_pacote_e_nao_fica_offline(amb, monkeypatch):
+    ag = _agente_ricoh(None, monkeypatch)
+    try:
+        database.criar_impressora({"nome": "Ricoh", "ip": "127.0.0.1", "modelo": "Ricoh SP 3710SF"})
+        r = varrer()["Ricoh"]
+        assert r["status"] == "online"
+        assert r["mac"] == "00:1B:A9:12:34:56"          # veio no mesmo pacote que o serial inexistente
+        assert r["serial"] is None                       # a impressora realmente não informa
+        assert r["percentual"] == 3 and r["cor_status"] == "critico"
+    finally:
+        ag.close()
+
+
+def test_snmp_get_many_isola_o_oid_culpado_com_erro2_indice0():
+    with FakeSnmpAgent({SYS: "SP 3710SF", DESCR: "RICOH", MAC1: MAC_BYTES}, gen_err_oids=[SERIAL],
+                       erro_status=2, erro_indice_zero=True) as ag:
+        v = snmp_raw.snmp_get_many("127.0.0.1", "public", [SYS, DESCR, SERIAL, MAC1], timeout=0.5, port=ag.port, retries=0)
+    assert v[SYS] == "SP 3710SF" and v[DESCR] == "RICOH" and v[MAC1] == MAC_BYTES and v[SERIAL] is None
+    assert v.respondeu
