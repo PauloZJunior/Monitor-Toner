@@ -10,14 +10,17 @@ DELETE /gerenciar/impressoras/<id>  → exclui (requer autenticação)
 """
 import re
 import ipaddress
+import logging
 import sqlite3
 from flask import Blueprint, jsonify, request
 from database import (
     listar_impressoras, buscar_por_id, buscar_por_ip,
     criar_impressora, atualizar_impressora, excluir_impressora,
 )
-from routes.auth import requer_autenticacao
+from routes.auth import requer_autenticacao, _esta_autenticado
 from modules.poller import invalidar
+
+logger = logging.getLogger("monitor_toner.crud")
 
 crud_bp = Blueprint("crud", __name__, url_prefix="/gerenciar")
 
@@ -78,12 +81,18 @@ def _validar_dados(dados, exigir_obrigatorios=True):
 def listar():
     """Retorna todas as impressoras para o gerenciador (incluindo inativas)."""
     impressoras = listar_impressoras(apenas_ativas=False)
+    if not _esta_autenticado():
+        # A community SNMP funciona como uma "senha" da impressora: não sai para
+        # quem não fez login.
+        for imp in impressoras:
+            imp.pop("community", None)
     return jsonify({"impressoras": impressoras, "total": len(impressoras)})
 
 
 @crud_bp.route("/impressoras/<int:id_>")
+@requer_autenticacao
 def buscar(id_):
-    """Retorna uma impressora pelo ID."""
+    """Retorna uma impressora pelo ID (com a community — só para administrador)."""
     imp = buscar_por_id(id_)
     if not imp:
         return jsonify({"erro": "Impressora não encontrada"}), 404
@@ -115,7 +124,8 @@ def criar():
     except sqlite3.IntegrityError:
         return jsonify({"erro": "IP já cadastrado"}), 409
     except Exception as e:
-        return jsonify({"erro": str(e)}), 500
+        logger.exception("Erro no cadastro de impressoras")
+        return jsonify({"erro": "Erro interno ao processar o pedido"}), 500
 
 
 @crud_bp.route("/impressoras/<int:id_>", methods=["PUT"])
@@ -144,7 +154,8 @@ def atualizar(id_):
         invalidar()
         return jsonify({"sucesso": True, "mensagem": "Impressora atualizada com sucesso"})
     except Exception as e:
-        return jsonify({"erro": str(e)}), 500
+        logger.exception("Erro no cadastro de impressoras")
+        return jsonify({"erro": "Erro interno ao processar o pedido"}), 500
 
 
 @crud_bp.route("/impressoras/<int:id_>", methods=["DELETE"])
@@ -159,4 +170,5 @@ def excluir(id_):
         invalidar()
         return jsonify({"sucesso": True, "mensagem": "Impressora removida com sucesso"})
     except Exception as e:
-        return jsonify({"erro": str(e)}), 500
+        logger.exception("Erro no cadastro de impressoras")
+        return jsonify({"erro": "Erro interno ao processar o pedido"}), 500

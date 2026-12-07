@@ -21,6 +21,11 @@ async function despertarTodas() {
     const res  = await fetch('/api/despertar', { method: 'POST' });
     const data = await res.json();
     clearInterval(pt);
+    if (!res.ok) {   // ex.: 429 — já despertou há menos de 30 s
+      document.getElementById('wtTitle').textContent = '⏳ ' + (data.erro || 'Não foi possível despertar agora');
+      document.getElementById('wtBar').style.cssText = 'width:100%;background:var(--medio, #e0a800)';
+      return;
+    }
     document.getElementById('wtBar').style.width        = '100%';
     document.getElementById('wtTitle').textContent      = '✅ Sinal enviado!';
     document.getElementById('wtAcordaram').textContent  = data.acordaram + ' impressora(s)';

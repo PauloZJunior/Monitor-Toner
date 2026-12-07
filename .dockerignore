@@ -9,3 +9,10 @@ __pycache__/
 testar_*.py
 *.migrado
 .env
+.github/
+tests/
+requirements-dev.txt
+pytest.ini
+.pytest_cache/
+*.patch
+docker-compose*.yml

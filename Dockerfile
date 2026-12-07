@@ -1,5 +1,9 @@
 FROM python:3.11-slim
 
+# Logs sem buffer (aparecem na hora no `docker compose logs`) e sem .pyc
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
 WORKDIR /app
 
 # Instala dependências Python

@@ -4,9 +4,22 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:        # permite rodar o deploy manualmente pela aba Actions
+
+permissions:
+  contents: read
+
+# Nunca dois deploys ao mesmo tempo; o segundo espera o primeiro terminar.
+concurrency:
+  group: deploy-monitor-toner
+  cancel-in-progress: false
 
 jobs:
+  testes:
+    uses: ./.github/workflows/ci.yml
+
   deploy:
+    needs: testes           # só faz deploy se os testes passaram
     runs-on: ubuntu-latest
 
     steps:
@@ -17,14 +30,34 @@ jobs:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_KEY }}
+          script_stop: true
 
           script: |
+            set -euo pipefail
             cd /home/infra/infra/monitor-toner
 
+            # Espera o container ficar "healthy" (até ~90 s)
+            esperar_saudavel() {
+              for i in $(seq 1 30); do
+                estado=$(docker inspect -f '{{.State.Health.Status}}' monitor-toner 2>/dev/null || echo none)
+                if [ "$estado" = "healthy" ]; then return 0; fi
+                sleep 3
+              done
+              return 1
+            }
+
+            ANTERIOR=$(git rev-parse HEAD)
             git fetch origin
-
             git reset --hard origin/main
-
             docker compose up -d --build
+
+            if ! esperar_saudavel; then
+              echo "::error::Container não ficou saudável. Voltando para $ANTERIOR"
+              docker compose logs --tail 50 monitor-toner || true
+              git reset --hard "$ANTERIOR"
+              docker compose up -d --build
+              esperar_saudavel || true
+              exit 1
+            fi
 
             docker image prune -f

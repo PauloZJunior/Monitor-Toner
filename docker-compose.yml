@@ -5,6 +5,14 @@ services:
       - .env
     container_name: monitor-toner
     restart: unless-stopped
+    init: true                       # encerra e repassa sinais direito (evita processos zumbis)
+    security_opt:
+      - no-new-privileges:true
+    logging:                         # sem limite, o log de acessos enche o disco com o tempo
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     volumes:
       - ./data:/app/data
     environment:
@@ -23,6 +31,9 @@ services:
       - "traefik.http.routers.monitor.entrypoints=websecure"
       - "traefik.http.routers.monitor.tls=true"
       - "traefik.http.services.monitor.loadbalancer.server.port=5000"
+      # Compressão gzip/brotli das respostas (o JSON do painel cai de ~18 KB para ~3 KB)
+      - "traefik.http.middlewares.monitor-compress.compress=true"
+      - "traefik.http.routers.monitor.middlewares=monitor-compress"
     #ports:
     # - "5000:5000"     # acessa pelo http://localhost
 

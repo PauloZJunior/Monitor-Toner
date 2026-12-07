@@ -131,7 +131,14 @@ def healthz():
         return jsonify({"status": "ok"}), 200
     except Exception as e:
         logger.error(f"Healthcheck falhou: {e}")
-        return jsonify({"status": "erro", "detalhe": str(e)}), 503
+        return jsonify({"status": "erro"}), 503     # sem detalhe técnico para quem pergunta de fora
+
+
+@app.route("/favicon.ico")
+def favicon():
+    """Navegadores pedem /favicon.ico por conta própria, mesmo com <link rel=icon>."""
+    return send_from_directory(os.path.join(app.root_path, "static"), "favicon.ico",
+                               mimetype="image/vnd.microsoft.icon", max_age=86400)
 
 
 @app.route("/")
