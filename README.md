@@ -6,6 +6,13 @@ Feito para ambientes com múltiplas impressoras de fabricantes diferentes (Samsu
 
 ---
 
+## Desempenho e varredura em segundo plano
+
+- Uma thread (`modules/poller.py`) varre as impressoras a cada `POLL_INTERVAL` segundos (padrão 180); o painel só lê o último resultado, então abre instantâneo e o histórico/alertas funcionam mesmo sem ninguém com a página aberta.
+- O SNMP agrupa vários OIDs por pacote (`snmp_get_many`) e uma impressora offline custa no máximo um timeout.
+- O histórico grava uma leitura quando o nível/status muda ou a cada `HISTORICO_INTERVALO_MIN` minutos (padrão 60).
+- O Gunicorn roda com **1 worker + 8 threads** (`gthread`). Não aumente `--workers`: o estado da varredura fica em memória do processo.
+
 ## Funcionalidades
 
 - **Leitura de toner/tinta via SNMP puro** (sem dependências externas tipo `pysnmp`) — v1 e v2c, com detecção automática e cache da versão que funciona por IP.
@@ -50,7 +57,7 @@ Monitor-Toner/
 │   ├── notificacao.py          # E-mail e webhook
 │   └── wake.py                  # "Despertar" impressoras
 ├── routes/
-│   ├── api.py                   # Consulta SNMP, resumo, exportação, despertar
+│   ├── api.py                   # Leitura do resultado da varredura, exportação, despertar
 │   ├── crud.py                   # Cadastro/edição/exclusão de impressoras
 │   ├── auth.py                    # Login/logout/status de sessão
 │   ├── historico.py                # Histórico detalhado por impressora
@@ -128,7 +135,7 @@ Todas as rotas de leitura são públicas; as de escrita (cadastro/edição/exclu
 
 | Método | Rota                          | Descrição                                      |
 |--------|-------------------------------|--------------------------------------------------|
-| GET    | `/api/impressoras`            | Consulta todas as impressoras via SNMP e retorna status + resumo |
+| GET    | `/api/impressoras`            | Último resultado da varredura em segundo plano (status + resumo). `?forcar=1` refaz a varredura (exceto se tiver menos de 10 s) |
 | GET    | `/api/impressoras/<ip>/status`| Consulta uma impressora específica              |
 | POST   | `/api/despertar`               | Tenta "acordar" todas as impressoras            |
 | GET    | `/api/exportar/csv`             | Exporta status atual em CSV                     |

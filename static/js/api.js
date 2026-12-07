@@ -21,7 +21,8 @@ async function carregarDados(forcar = false) {
     popularEmpresas(todosOsDados);
     renderizar();
     clearInterval(countdownTimer);
-    countdown = 300;
+    // próximo refresh logo depois da próxima varredura do servidor
+    countdown = Math.max(15, (data.intervalo_varredura || 300) - (data.idade_segundos || 0) + 5);
     iniciarCountdown();
   } catch(e) {
     console.error('Erro ao carregar dados:', e);

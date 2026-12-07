@@ -18,6 +18,20 @@ PORT      = 5000
 SNMP_TIMEOUT      = 3
 SNMP_MAX_WORKERS  = 15
 
+# ── Varredura em segundo plano (modules/poller.py) ────
+# A cada quantos segundos o servidor varre as impressoras sozinho. O painel só
+# LÊ o último resultado — abre instantâneo e o histórico/alertas funcionam
+# mesmo sem ninguém com a página aberta. Mude com a variável POLL_INTERVAL.
+POLL_INTERVAL_SEGUNDOS = max(30, int(os.environ.get("POLL_INTERVAL", "180")))
+# Botão "atualizar" (forcar=1): se o último resultado tem menos que isso, reaproveita.
+FORCAR_MIN_SEGUNDOS = 10
+# Histórico: grava uma leitura só quando o nível/status MUDA, ou no mínimo a cada
+# N minutos (assim o banco não cresce 288 linhas/dia por impressora).
+# 0 = grava toda varredura (comportamento antigo).
+HISTORICO_INTERVALO_MIN = max(0, int(os.environ.get("HISTORICO_INTERVALO_MIN", "60")))
+# Retenção do histórico, em dias.
+HISTORICO_RETENCAO_DIAS = 90
+
 # OIDs padrão Printer MIB (RFC 3805)
 OID_SYS_NAME    = "1.3.6.1.2.1.1.5.0"
 OID_SYS_DESCR   = "1.3.6.1.2.1.1.1.0"

@@ -5,8 +5,11 @@ Criptografia: Fernet (simétrica) para senhas
 """
 import smtplib
 import json
+import logging
 import os
 import socket
+from concurrent.futures import ThreadPoolExecutor
+from html import escape
 import urllib.request
 import urllib.error
 from email.mime.text import MIMEText
@@ -15,7 +18,10 @@ from cryptography.fernet import Fernet, InvalidToken
 from database import (
     get_config_notificacao, alerta_ja_enviado,
     registrar_alerta_enviado, limpar_alertas_resolvidos,
+    limpar_alertas_resolvidos_lote,
 )
+
+logger = logging.getLogger("monitor_toner.notificacao")
 
 
 class PasswordVault:
@@ -140,14 +146,14 @@ def _enviar_email(cfg, titulo, detalhe, impressora, percentual):
         html_body = f"""
         <div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto">
           <div style="background:#0f1217;padding:1.2rem 1.5rem;border-radius:8px 8px 0 0">
-            <h2 style="color:#fff;margin:0;font-size:1.1rem">{titulo}</h2>
+            <h2 style="color:#fff;margin:0;font-size:1.1rem">{escape(titulo)}</h2>
           </div>
           <div style="background:#f5f7fa;padding:1.2rem 1.5rem;border-radius:0 0 8px 8px;border:1px solid #dde">
             <table style="width:100%;border-collapse:collapse">
-              <tr><td style="padding:.4rem 0;color:#555;width:40%">Impressora</td><td style="font-weight:600">{impressora.get('nome','')}</td></tr>
-              <tr><td style="padding:.4rem 0;color:#555">IP</td><td style="font-family:monospace">{impressora.get('ip','')}</td></tr>
-              <tr><td style="padding:.4rem 0;color:#555">Modelo</td><td>{impressora.get('modelo','') or '—'}</td></tr>
-              <tr><td style="padding:.4rem 0;color:#555">Setor</td><td>{impressora.get('setor','') or '—'}</td></tr>
+              <tr><td style="padding:.4rem 0;color:#555;width:40%">Impressora</td><td style="font-weight:600">{escape(str(impressora.get('nome','')))}</td></tr>
+              <tr><td style="padding:.4rem 0;color:#555">IP</td><td style="font-family:monospace">{escape(str(impressora.get('ip','')))}</td></tr>
+              <tr><td style="padding:.4rem 0;color:#555">Modelo</td><td>{escape(str(impressora.get('modelo','') or '—'))}</td></tr>
+              <tr><td style="padding:.4rem 0;color:#555">Setor</td><td>{escape(str(impressora.get('setor','') or '—'))}</td></tr>
               <tr><td style="padding:.4rem 0;color:#555">Nível</td>
                   <td><div style="background:#ddd;border-radius:4px;height:12px;width:100%;margin-top:4px">
                     <div style="background:{cor_barra};width:{pct_val}%;height:100%;border-radius:4px"></div>
@@ -160,16 +166,17 @@ def _enviar_email(cfg, titulo, detalhe, impressora, percentual):
         msg.attach(MIMEText(texto, "plain", "utf-8"))
         msg.attach(MIMEText(html_body, "html", "utf-8"))
 
-        if usar_tls:
-            server = smtplib.SMTP(smtp, porta, timeout=10)
-            server.starttls()
-        else:
-            server = smtplib.SMTP_SSL(smtp, porta, timeout=10)
-
         senha_real = _deobfuscar_senha(senha)
-        server.login(usuario, senha_real)
-        server.sendmail(usuario, destinos, msg.as_string())
-        server.quit()
+        # `with` fecha a conexão mesmo se o login/envio falhar (antes vazava).
+        if usar_tls:
+            with smtplib.SMTP(smtp, porta, timeout=10) as server:
+                server.starttls()
+                server.login(usuario, senha_real)
+                server.sendmail(usuario, destinos, msg.as_string())
+        else:
+            with smtplib.SMTP_SSL(smtp, porta, timeout=10) as server:
+                server.login(usuario, senha_real)
+                server.sendmail(usuario, destinos, msg.as_string())
         return True, f"E-mail enviado para {len(destinos)} destinatário(s)"
 
     except Exception as e:
@@ -246,34 +253,34 @@ def _enviar_webhook(cfg, titulo, detalhe, impressora, percentual):
         return False, str(e)
 
 
-def processar_notificacoes(impressora, percentual):
+def processar_notificacoes(impressora, percentual, cfg=None, limpar=True):
     """
     Verifica se deve enviar notificação para uma impressora.
-    Chamado após cada leitura de toner.
+    cfg: configuração já carregada (evita reler do banco a cada impressora).
+    limpar: se False, o chamador já limpou os alertas resolvidos em lote.
     """
     if not impressora.get("id"):
         return
 
-    cfg          = get_config_notificacao()
+    if cfg is None:
+        cfg = get_config_notificacao()
     cor_status   = impressora.get("cor_status","")
     imp_id       = impressora["id"]
     nivel_config = cfg.get("nivel_alerta","critico")
     intervalo    = int(cfg.get("intervalo_horas", 4))
 
-    # Define se deve alertar baseado no nível configurado
-    deve_alertar = False
-    if nivel_config == "medio"   and cor_status in ("critico","baixo","medio"):
-        deve_alertar = True
-    elif nivel_config == "baixo" and cor_status in ("critico","baixo"):
-        deve_alertar = True
-    elif nivel_config == "critico" and cor_status == "critico":
-        deve_alertar = True
-
     # Impressora voltou ao normal — limpa alertas enviados
     if cor_status in ("ok", "offline", "sem_dados"):
-        limpar_alertas_resolvidos(imp_id)
+        if limpar:
+            limpar_alertas_resolvidos(imp_id)
         return
 
+    # Define se deve alertar baseado no nível configurado
+    deve_alertar = (
+        (nivel_config == "medio"   and cor_status in ("critico","baixo","medio")) or
+        (nivel_config == "baixo"   and cor_status in ("critico","baixo")) or
+        (nivel_config == "critico" and cor_status == "critico")
+    )
     if not deve_alertar:
         return
 
@@ -292,10 +299,52 @@ def processar_notificacoes(impressora, percentual):
         ok, msg = _enviar_webhook(cfg, titulo, detalhe, impressora, percentual)
         resultados.append(("webhook", ok, msg))
 
-    if resultados:
+    for canal, ok, msg in resultados:
+        if not ok:
+            logger.warning(f"Alerta '{impressora.get('nome')}' via {canal} falhou: {msg}")
+
+    # Só marca como enviado se ALGUM canal teve sucesso — antes, um SMTP fora do
+    # ar "queimava" o alerta e ele ficava calado pelo intervalo inteiro.
+    if any(ok for _canal, ok, _msg in resultados):
         registrar_alerta_enviado(imp_id, cor_status)
 
     return resultados
+
+
+def processar_lote(resultados):
+    """
+    Processa os alertas de uma varredura inteira: lê a configuração UMA vez e
+    limpa os alertas resolvidos com UM DELETE. Pensado para rodar em segundo
+    plano (ver agendar_notificacoes).
+    """
+    cfg = get_config_notificacao()
+    resolvidos = [r["id"] for r in resultados
+                  if r.get("id") and r.get("cor_status") in ("ok", "offline", "sem_dados")]
+    limpar_alertas_resolvidos_lote(resolvidos)
+    for r in resultados:
+        if r.get("percentual") is None:
+            continue
+        try:
+            processar_notificacoes(r, r["percentual"], cfg=cfg, limpar=False)
+        except Exception as e:
+            logger.error(f"Erro ao processar alerta de {r.get('nome')}: {e}")
+
+
+# E-mail/webhook podem demorar (timeout de 10 s cada): rodam numa thread à parte
+# para não atrasar a varredura nem a resposta do painel. 1 worker = envios em fila.
+_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="alertas")
+
+
+def agendar_notificacoes(resultados):
+    """Enfileira o processamento de alertas e retorna imediatamente."""
+    _executor.submit(_seguro, processar_lote, resultados)
+
+
+def _seguro(fn, *a):
+    try:
+        fn(*a)
+    except Exception as e:
+        logger.error(f"Falha no processamento de notificações: {e}")
 
 
 def testar_email(cfg):
