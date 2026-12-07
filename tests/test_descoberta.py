@@ -129,3 +129,33 @@ def test_limpeza_de_texto():
     assert scanner._limpar_modelo("  ZTC  ZD421-203dpi\x00 ZPL , V84 ") == "ZTC ZD421-203dpi ZPL"
     assert scanner._limpar_modelo("") is None and scanner._limpar_modelo(None) is None
     assert len(scanner._limpar_modelo("x" * 300)) == 60
+
+
+# ───────────── impressora que responde com sysName em branco (ex.: Ricoh SP 3710SF) ─────────────
+def test_sysname_vazio_nao_e_offline(amb):
+    amb({SYS: "", DESCR: "RICOH SP 3710SF", SERIAL: "", MAC1: MAC_BYTES,
+         f"{D}.1": "Black Toner", f"{MX}.1": 100, f"{CU}.1": 30}, "127.0.0.1")
+    database.criar_impressora({"nome": "Ricoh", "ip": "127.0.0.1", "modelo": "Ricoh SP 3710SF"})
+    r = varrer()["Ricoh"]
+    assert r["status"] == "online" and r["tempo_resposta"] is not None
+    assert r["percentual"] == 30 and r["cor_status"] == "medio"
+
+
+def test_so_com_sysdescr_tambem_e_online(amb):
+    amb({DESCR: "Impressora X", f"{D}.1": "Black Toner", f"{MX}.1": 100, f"{CU}.1": 80}, "127.0.0.1")
+    database.criar_impressora({"nome": "X", "ip": "127.0.0.1"})
+    r = varrer()["X"]
+    assert r["status"] == "online" and r["percentual"] == 80
+
+
+def test_sem_resposta_continua_offline(amb):
+    database.criar_impressora({"nome": "Fora", "ip": "127.0.0.9"})
+    r = varrer()["Fora"]
+    assert r["status"] == "offline" and r["cor_status"] == "offline"
+
+
+def test_etiqueta_sem_tcp_mas_com_sysname_vazio_e_online(amb, monkeypatch):
+    monkeypatch.setattr(scanner, "_tcp_alguma_porta_aberta", lambda *a, **k: False)
+    amb({SYS: "", DESCR: "ZTC ZD421"}, "127.0.0.1")
+    database.criar_impressora({"nome": "Z", "ip": "127.0.0.1", "tipo": "etiqueta"})
+    assert varrer()["Z"]["status"] == "online"

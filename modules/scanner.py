@@ -83,6 +83,15 @@ def escolher_modelo(v):
     return None
 
 
+def _respondeu(v):
+    """
+    A impressora respondeu ao SNMP? Basta QUALQUER valor (mesmo texto vazio). Antes o
+    teste era "sysName preenchido": impressoras como a Ricoh SP 3710SF respondem em
+    poucos milissegundos, mas com sysName em branco, e apareciam como offline.
+    """
+    return any(x is not None for x in v.values())
+
+
 def _mac_valido(mac):
     return bool(mac) and mac not in ("00:00:00:00:00:00", "FF:FF:FF:FF:FF:FF")
 
@@ -196,8 +205,8 @@ def _testar_tcp(ip, portas=PORTAS_ETIQUETA, timeout=1.0):
     """
     if _tcp_alguma_porta_aberta(ip, portas, timeout):
         return True
-    v = snmp_get_many(ip, "public", [OID_SYS_NAME], timeout=TIMEOUT_OFFLINE, retries=0)
-    return bool(v[OID_SYS_NAME])
+    v = snmp_get_many(ip, "public", [OID_SYS_NAME, OID_SYS_DESCR], timeout=TIMEOUT_OFFLINE, retries=0)
+    return _respondeu(v)
 
 
 def _marcar(imp_id, offline):
@@ -263,7 +272,7 @@ def consultar_impressora(impressora):
             estava_offline = imp_id in _offline_ids
 
         # sysName + serial + MAC num único pacote (serial/MAC só se ainda não cadastrados)
-        oids = [OID_SYS_NAME]
+        oids = [OID_SYS_NAME, OID_SYS_DESCR]       # sysDescr existe em todo agente SNMP: prova que respondeu
         falta = {c: not resultado[c] for c in ("modelo", "serial", "mac")}
         if falta["serial"]: oids.append(OID_SERIAL)
         if falta["mac"]:    oids += [OID_MAC] + OID_MAC_ALT
@@ -277,8 +286,7 @@ def consultar_impressora(impressora):
         t_ms = round((time.monotonic() - t_inicio) * 1000)
         resultado["tempo_resposta"] = t_ms
 
-        sys_name = v.get(OID_SYS_NAME)
-        if not sys_name:
+        if not _respondeu(v):
             _marcar(imp_id, True)
             return resultado
 
