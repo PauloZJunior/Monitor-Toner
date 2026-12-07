@@ -40,25 +40,65 @@ function _aoMudarVisibilidade() {
 }
 
 // ── Modo TV ──────────────────────────────────────────────────
-// Tela cheia, letras grandes e só o que precisa de atenção (crítico, baixo, médio, offline).
+// Tela cheia com TODAS as impressoras de uma vez, sem rolagem: os cartões são
+// dispostos em grade e reduzidos/ampliados para caber na tela (a tela inteira é
+// reaproveitada: o cálculo testa todas as combinações de colunas × linhas).
 // Entra pelo botão ou abrindo /?tv=1 ; sai com Esc ou clicando de novo no botão.
-function _precisaAtencao(d) {
-  return ['critico', 'baixo', 'medio'].includes(d.cor_status) || d.status === 'offline';
+const TV_BASE_W = 300, TV_BASE_H = 150;   // tamanho "de projeto" de um cartão, em px
+const TV_GAP = 8, TV_ESCALA_MAX = 1.8;    // espaço entre cartões; limite de ampliação (poucas impressoras)
+
+// Escolhe colunas × linhas que dão a MAIOR escala para n cartões em W × H.
+function calcularGradeTV(n, W, H, gap = TV_GAP, bw = TV_BASE_W, bh = TV_BASE_H, maxS = TV_ESCALA_MAX) {
+  if (!n || W <= 0 || H <= 0) return null;
+  let melhor = null;
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    const cw = (W - gap * (cols - 1)) / cols;
+    const ch = (H - gap * (rows - 1)) / rows;
+    if (cw <= 0 || ch <= 0) continue;
+    const s = Math.min(cw / bw, ch / bh);
+    if (!melhor || s > melhor.s) melhor = { cols, rows, cw, ch, s };
+  }
+  if (!melhor) return null;
+  melhor.s = Math.min(melhor.s, maxS);
+  return melhor;
+}
+
+function ajustarGradeTV() {
+  const grid = document.getElementById('grid');
+  if (!modoTV || !grid) return;
+  const n = grid.querySelectorAll('.tv-cell').length;
+  if (!n) { grid.removeAttribute('style'); return; }
+  const cs = getComputedStyle(grid);
+  const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+  const topo = grid.getBoundingClientRect().top + window.scrollY;
+  const reserva = 38;                              // rodapé: "Próxima atualização em ..."
+  const g = calcularGradeTV(n, window.innerWidth - padX, window.innerHeight - topo - reserva);
+  if (!g) return;
+  grid.style.gridTemplateColumns = `repeat(${g.cols}, ${g.cw}px)`;
+  grid.style.gridAutoRows        = `${g.ch}px`;
+  grid.style.gap                 = `${TV_GAP}px`;
+  grid.style.justifyContent      = 'center';
+  grid.style.alignContent        = 'center';
+  grid.style.setProperty('--tv-s',  g.s);
+  grid.style.setProperty('--tv-bw', `${g.cw / g.s}px`);   // o cartão é desenhado nesse tamanho e depois escalado
+  grid.style.setProperty('--tv-bh', `${g.ch / g.s}px`);
 }
 
 function renderizarTV(grid) {
-  const lista = ordenarLista(todosOsDados.filter(_precisaAtencao), 'gravidade');
+  const lista = ordenarLista(todosOsDados, 'gravidade');      // mais urgentes primeiro
   if (!lista.length) {
-    const ok = todosOsDados.filter(d => d.cor_status === 'ok').length;
-    grid.innerHTML = `<div class="tv-ok">✅ Tudo certo<small>${ok} impressora(s) com toner normal</small></div>`;
+    grid.removeAttribute('style');
+    grid.innerHTML = '<div class="tv-ok">Nenhuma impressora cadastrada</div>';
     return;
   }
-  grid.innerHTML = lista.map(criarCard).join('');
-  setTimeout(desenharSparklines, 80);
+  grid.innerHTML = lista.map(d => `<div class="tv-cell">${criarCard(d)}</div>`).join('');
+  ajustarGradeTV();
 }
 
 function alternarModoTV(forcar) {
   modoTV = (typeof forcar === 'boolean') ? forcar : !modoTV;
+  if (!modoTV) { const g = document.getElementById('grid'); if (g) g.removeAttribute('style'); }
   document.body.classList.toggle('modo-tv', modoTV);
   const btn = document.getElementById('btnTV');
   if (btn) btn.setAttribute('aria-pressed', String(modoTV));
@@ -74,6 +114,7 @@ function alternarModoTV(forcar) {
 
 function iniciarPainelExtras() {
   document.addEventListener('visibilitychange', _aoMudarVisibilidade);
+  let _rt; window.addEventListener('resize', () => { clearTimeout(_rt); _rt = setTimeout(ajustarGradeTV, 120); });
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && modoTV) alternarModoTV(false);
   });
