@@ -1,0 +1,53 @@
+name: CI
+
+# Roda nos Pull Requests e também é chamado pelo deploy (workflow_call),
+# para que nada vá para produção sem os testes passarem.
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"          # mesma versão da imagem Docker
+          cache: pip
+
+      - name: Instalar dependências
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Compilar (erros de sintaxe)
+        run: python -m compileall -q .
+
+      - name: Sintaxe do JavaScript
+        run: for f in static/js/*.js; do node --check "$f"; done
+
+      - name: Testes
+        run: python -m pytest -q
+
+  imagem-docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build da imagem (sem publicar)
+        run: docker build -t monitor-toner:ci .
+
+  auditoria-dependencias:
+    runs-on: ubuntu-latest
+    continue-on-error: true               # avisa, mas não bloqueia o deploy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: pip-audit (vulnerabilidades conhecidas)
+        run: |
+          pip install pip-audit
+          pip-audit -r requirements.txt

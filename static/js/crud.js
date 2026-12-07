@@ -35,6 +35,7 @@ async function carregarLista() {
   list.innerHTML = '<div style="padding:1rem;text-align:center;color:var(--text3);font-size:.8rem">Carregando...</div>';
   try {
     const res  = await fetch('/gerenciar/impressoras');
+    if (res.status === 401) { _isAutenticado = false; list.innerHTML = ''; fecharModal(); exigirAuth(abrirGerenciador); return; }
     const data = await res.json();
     const imps = data.impressoras;
     document.getElementById('listEmpty').classList.toggle('hidden', imps.length > 0);
@@ -44,13 +45,13 @@ async function carregarLista() {
         <div class="pr-info">
           <div class="pr-name">
             ${imp.ativo == 0 ? '<span style="color:var(--text3);font-size:.65rem;margin-right:.3rem">[INATIVO]</span>' : ''}
-            ${imp.nome}
+            ${esc(imp.nome)}
           </div>
           <div class="pr-sub">
-            <span>${imp.ip}</span>
-            ${imp.modelo?`<span>${imp.modelo}</span>`:''}
-            ${imp.setor?`<span>${imp.setor}</span>`:''}
-            ${imp.empresa?`<span class="pr-empresa">${imp.empresa}</span>`:''}
+            <span>${esc(imp.ip)}</span>
+            ${imp.modelo?`<span>${esc(imp.modelo)}</span>`:''}
+            ${imp.setor?`<span>${esc(imp.setor)}</span>`:''}
+            ${imp.empresa?`<span class="pr-empresa">${esc(imp.empresa)}</span>`:''}
             ${imp.tipo==='etiqueta'?'<span style="color:var(--accent)">🏷️ Etiqueta</span>':''}
           </div>
         </div>
@@ -63,7 +64,8 @@ async function carregarLista() {
             </svg> Editar
           </button>
           <button class="btn btn-danger" style="font-size:.72rem;padding:.28rem .6rem"
-                  onclick="confirmarExclusao(${imp.id},'${imp.nome.replace(/'/g,"\\'").replace(/"/g,'\\"')}')">
+                  data-nome="${esc(imp.nome)}"
+                  onclick="confirmarExclusao(${Number(imp.id)}, this.dataset.nome)">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="3 6 5 6 21 6"/>
               <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
@@ -111,6 +113,7 @@ async function editarImpressora(id) {
   document.getElementById('modalBackdrop').classList.remove('hidden');
   try {
     const res = await fetch(`/gerenciar/impressoras/${id}`);
+    if (res.status === 401) { _isAutenticado = false; fecharModal(); exigirAuth(() => editarImpressora(id)); return; }
     if (!res.ok) throw new Error('Não encontrada');
     const imp = await res.json();
     document.getElementById('formId').value      = imp.id;

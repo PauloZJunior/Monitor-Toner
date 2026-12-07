@@ -1,5 +1,20 @@
-flask>=2.3.0
-gunicorn>=21.0.0
-cryptography>=41.0.0
-Flask-Session>=0.5.0
-bcrypt>=4.0.0
+# Versões fixadas: são exatamente as que o build do Docker resolveu e que estão
+# rodando em produção. O Dependabot (.github/dependabot.yml) abre PRs semanais
+# para atualizar — assim nenhum deploy "puxa" versão nova sem passar pelos testes.
+flask==3.1.3
+gunicorn==27.0.1
+cryptography==51.0.1
+Flask-Session==0.8.0
+bcrypt==5.1.0
+
+# Dependências indiretas (também fixadas, para o build ser reproduzível)
+blinker==1.9.0
+cachelib==0.17.2
+cffi==2.1.1
+click==8.5.1
+itsdangerous==2.2.0
+jinja2==3.1.6
+markupsafe==3.0.4
+msgspec==0.23.0
+pycparser==3.12
+werkzeug==3.1.9

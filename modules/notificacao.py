@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from html import escape
 import urllib.request
 import urllib.error
+from urllib.parse import urlparse
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from cryptography.fernet import Fernet, InvalidToken
@@ -183,6 +184,15 @@ def _enviar_email(cfg, titulo, detalhe, impressora, percentual):
         return False, str(e)
 
 
+def url_webhook_valida(url):
+    """Só http/https com host. Bloqueia file://, ftp:// etc. (urllib aceita todos)."""
+    try:
+        u = urlparse((url or "").strip())
+        return u.scheme in ("http", "https") and bool(u.netloc)
+    except ValueError:
+        return False
+
+
 def _enviar_webhook(cfg, titulo, detalhe, impressora, percentual):
     """Envia notificação via webhook (Teams, Slack ou genérico)."""
     url  = cfg.get("webhook_url","").strip()
@@ -190,6 +200,8 @@ def _enviar_webhook(cfg, titulo, detalhe, impressora, percentual):
 
     if not url:
         return False, "URL do webhook não configurada"
+    if not url_webhook_valida(url):
+        return False, "URL do webhook inválida — use http:// ou https://"
 
     pct_val   = impressora.get("percentual", 0) or 0
     cor_status = impressora.get("cor_status","")

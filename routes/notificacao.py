@@ -4,7 +4,7 @@ Blueprint: /notificacao
 """
 from flask import Blueprint, jsonify, request
 from database import get_config_notificacao, salvar_config_notificacao
-from modules.notificacao import testar_email, testar_webhook, _obfuscar_senha
+from modules.notificacao import testar_email, testar_webhook, _obfuscar_senha, url_webhook_valida
 from routes.auth import requer_autenticacao
 
 notificacao_bp = Blueprint("notificacao", __name__, url_prefix="/notificacao")
@@ -18,6 +18,7 @@ CAMPOS_PERMITIDOS = [
 
 
 @notificacao_bp.route("/config")
+@requer_autenticacao
 def get_config():
     cfg = get_config_notificacao()
     # Não expõe senha no GET
@@ -32,6 +33,8 @@ def salvar_config():
     dados = request.get_json(silent=True) or {}
     # Filtra apenas campos permitidos
     configs = {k: v for k, v in dados.items() if k in CAMPOS_PERMITIDOS}
+    if configs.get("webhook_url") and not url_webhook_valida(configs["webhook_url"]):
+        return jsonify({"sucesso": False, "mensagem": "URL do webhook inválida — use http:// ou https://"}), 400
     # Não sobrescreve senha se vier mascarada ou vazia
     if configs.get("email_senha") in ("***", "", None):
         configs.pop("email_senha", None)

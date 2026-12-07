@@ -1,10 +1,19 @@
 // notificacao.js — Modal de configuração de alertas/notificações
 
 async function abrirNotificacoes() {
+  // As configurações (SMTP, webhook) só são entregues a quem fez login.
+  if (!_isAutenticado) { exigirAuth(abrirNotificacoes); return; }
   document.getElementById('notifModalBackdrop').classList.remove('hidden');
   document.getElementById('notifAlert').classList.add('hidden');
   try {
-    const cfg = await (await fetch('/notificacao/config')).json();
+    const resp = await fetch('/notificacao/config');
+    if (resp.status === 401) {
+      _isAutenticado = false;
+      document.getElementById('notifModalBackdrop').classList.add('hidden');
+      exigirAuth(abrirNotificacoes);
+      return;
+    }
+    const cfg = await resp.json();
     document.getElementById('nEmailAtivo').checked   = cfg.email_ativo === '1';
     document.getElementById('nSmtp').value           = cfg.email_smtp || '';
     document.getElementById('nPorta').value          = cfg.email_porta || '587';

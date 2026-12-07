@@ -3,7 +3,7 @@ routes/api.py — Endpoints de monitoramento
 A varredura SNMP em si fica em modules/scanner.py e roda em segundo plano
 (modules/poller.py); aqui só se LÊ o último resultado.
 """
-import io, csv, sys
+import io, csv, sys, time, threading, logging
 from flask import Blueprint, jsonify, Response, request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
@@ -12,6 +12,15 @@ from database import listar_impressoras, buscar_por_ip
 from modules.wake import despertar_impressora
 from modules import poller
 from config import POLL_INTERVAL_SEGUNDOS
+from routes.auth import requer_autenticacao
+
+logger = logging.getLogger("monitor_toner.api")
+
+# "Despertar" abre conexões em TODAS as impressoras; sem login, então limitamos a
+# 1 execução a cada 30 s (protege a rede contra cliques repetidos ou abuso).
+_DESPERTAR_INTERVALO = 30
+_despertar_lock = threading.Lock()
+_despertar_ultimo = 0.0
 
 api_bp = Blueprint("api", __name__, url_prefix="/api")
 
@@ -45,7 +54,8 @@ def get_impressoras():
     try:
         payload, idade = poller.obter_payload(forcar=forcar)
     except Exception as e:
-        return jsonify({"erro": f"Erro ao consultar impressoras: {e}", "impressoras": [], "resumo": {}}), 500
+        logger.exception("Erro ao consultar impressoras")
+        return jsonify({"erro": "Erro ao consultar impressoras", "impressoras": [], "resumo": {}}), 500
     if payload is None:
         return jsonify({"erro": "Varredura ainda não concluída", "impressoras": [], "resumo": {}}), 503
     return jsonify({**payload,
@@ -54,6 +64,7 @@ def get_impressoras():
 
 
 @api_bp.route("/impressoras/<ip>/status")
+@requer_autenticacao          # dispara uma consulta SNMP + gravação no histórico a cada chamada
 def get_status_impressora(ip):
     imp = buscar_por_ip(ip)
     if not imp:
@@ -63,6 +74,12 @@ def get_status_impressora(ip):
 
 @api_bp.route("/despertar", methods=["POST"])
 def despertar_todas():
+    global _despertar_ultimo
+    with _despertar_lock:
+        espera = _DESPERTAR_INTERVALO - (time.time() - _despertar_ultimo)
+        if espera > 0:
+            return jsonify({"erro": f"Aguarde {int(espera) + 1}s para despertar novamente"}), 429
+        _despertar_ultimo = time.time()
     impressoras = listar_impressoras(apenas_ativas=True)
     resultados  = []
     with ThreadPoolExecutor(max_workers=20) as ex:
