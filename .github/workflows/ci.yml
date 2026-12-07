@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"          # mesma versão da imagem Docker
           cache: pip
@@ -44,7 +44,7 @@ jobs:
     continue-on-error: true               # avisa, mas não bloqueia o deploy
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - name: pip-audit (vulnerabilidades conhecidas)
