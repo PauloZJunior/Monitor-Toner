@@ -20,7 +20,7 @@ def rodar(corpo):
         const el = id => els[id] || (els[id] = {id, value:'', innerHTML:'', textContent:'',
             attrs:{}, classList:{_s:new Set(), add(c){this._s.add(c)}, remove(c){this._s.delete(c)},
               toggle(c,f){ (f===undefined? !this._s.has(c): f) ? this._s.add(c) : this._s.delete(c) }, contains(c){return this._s.has(c)}},
-            setAttribute(k,v){this.attrs[k]=v}, getAttribute(k){return this.attrs[k]}});
+            setAttribute(k,v){this.attrs[k]=v}, getAttribute(k){return this.attrs[k]}, removeAttribute(){}, querySelectorAll(){return []}});
         const head = {href:''};
         const ctx = vm.createContext({
           console, setTimeout, localStorage:{getItem:k=>(k in store?store[k]:null), setItem:(k,v)=>{store[k]=String(v)}},
@@ -109,18 +109,45 @@ def test_titulo_da_aba_mostra_quantidade_e_cor_do_icone():
     assert r == ["(3) Monitor de Toner", True, "(3) Monitor de Toner", True, "Monitor de Toner", "/static/favicon.svg"]
 
 
-def test_modo_tv_mostra_so_o_que_precisa_de_atencao_em_ordem_de_gravidade():
+def test_modo_tv_mostra_todas_as_impressoras_mais_urgentes_primeiro():
     r = rodar("""(run,c)=>{
         todosOsDados = %s;
-        const g = {innerHTML:''};
+        const g = {innerHTML:'', removeAttribute(){}};
         renderizarTV(g);
-        const com = g.innerHTML;
-        todosOsDados = [{nome:'X',cor_status:'ok',status:'online'}];
-        const g2 = {innerHTML:''}; renderizarTV(g2);
-        return [com, g2.innerHTML]
+        todosOsDados = [];
+        const g2 = {innerHTML:'', removeAttribute(){}}; renderizarTV(g2);
+        return [g.innerHTML, g2.innerHTML]
     }""" % DADOS)
-    assert r[0] == "<card alfa><card Gama><card Beta>"
-    assert "Tudo certo" in r[1] and "1 impressora" in r[1]
+    esperado = "".join(f'<div class="tv-cell"><card {n}></div>' for n in ["alfa", "Gama", "Beta", "Zeta", "Delta"])
+    assert r[0] == esperado                          # inclui as impressoras OK, não só as com problema
+    assert "Nenhuma impressora" in r[1]
+
+
+def grade(n, W, H):
+    return rodar("(run)=>calcularGradeTV(%d,%d,%d)" % (n, W, H))
+
+
+@pytest.mark.parametrize("n", [1, 2, 5, 17, 41, 60, 120])
+@pytest.mark.parametrize("W,H", [(1920, 870), (1366, 600), (3840, 1900), (1080, 1700)])   # inclui TV 4K e tela na vertical
+def test_grade_tv_cabe_na_tela_sem_sobrar_cartao(n, W, H):
+    g = grade(n, W, H)
+    assert g["cols"] * g["rows"] >= n and (g["rows"] - 1) * g["cols"] < n       # sem linha vazia sobrando
+    assert g["cols"] * g["cw"] + 8 * (g["cols"] - 1) <= W + 0.01
+    assert g["rows"] * g["ch"] + 8 * (g["rows"] - 1) <= H + 0.01
+    # o cartão (300x150 de projeto) escalado cabe na célula
+    assert 300 * g["s"] <= g["cw"] + 0.01 and 150 * g["s"] <= g["ch"] + 0.01
+    assert g["s"] <= 1.8
+
+
+def test_grade_tv_41_impressoras_em_tela_full_hd_fica_legivel():
+    g = grade(41, 1920, 870)
+    assert g["cols"] * g["rows"] >= 41 and g["s"] >= 0.8       # texto reduzido a no máximo ~80%
+
+
+def test_grade_tv_poucas_impressoras_nao_ficam_gigantes_e_zero_nao_quebra():
+    assert grade(1, 1920, 870)["s"] == 1.8
+    assert rodar("(run)=>calcularGradeTV(0,1920,870)") is None
+    assert rodar("(run)=>calcularGradeTV(5,0,870)") is None
 
 
 def test_alternar_modo_tv_liga_e_desliga_a_classe():

@@ -495,24 +495,40 @@ canvas.sparkline{width:100%;height:32px;display:block;border-radius:var(--radius
 .toggle-label-sm{font-size:.78rem;}
 
 /* --------------------------------------------------------------------------
-   MODO TV (botão no cabeçalho ou /?tv=1) — letras grandes, só o que precisa de atenção
+   MODO TV (botão no cabeçalho ou /?tv=1) — todas as impressoras na tela, sem rolagem.
+   A grade e a escala (--tv-s, --tv-bw, --tv-bh) são calculadas em painel.js (ajustarGradeTV).
    -------------------------------------------------------------------------- */
+.modo-tv{overflow:hidden;}
 .modo-tv .header-left,
 .modo-tv #btnNotificacoes,
 .modo-tv #btnGerenciar,
 .modo-tv #authBadge,
 .modo-tv .header-sep,
-.modo-tv .toolbar,
-.modo-tv .card-actions,
-.modo-tv .card-meta,
-.modo-tv .sparkline-wrap{display:none!important;}
-.modo-tv .grid-container{grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:1.1rem;}
-.modo-tv .card-title .card-name{font-size:1.35rem;}
-.modo-tv .card-ip,.modo-tv .card-empresa,.modo-tv .card-model,.modo-tv .card-setor{font-size:.95rem;}
-.modo-tv .toner-pct,.modo-tv .ink-pct{font-size:1.5rem;}
-.modo-tv .bar-track{height:16px;}
-.modo-tv .s-num{font-size:2.2rem;}
-.modo-tv .summary-item .s-lbl{font-size:.9rem;}
-.modo-tv .auto-refresh{font-size:.85rem;}
-.tv-ok{grid-column:1/-1;text-align:center;padding:4rem 1rem;font-size:3rem;font-weight:600;color:var(--text);}
-.tv-ok small{display:block;margin-top:.8rem;font-size:1.1rem;font-weight:400;color:var(--text2);}
+.modo-tv .toolbar{display:none!important;}
+.modo-tv header{height:46px;position:static;}
+.modo-tv .summary-bar{padding:.45rem .75rem;gap:.6rem;}
+.modo-tv .summary-item{padding:.35rem .7rem;}
+.modo-tv .s-num{font-size:1.6rem;}
+.modo-tv .s-lbl{font-size:.85rem;margin-top:.1rem;}
+.modo-tv .grid-container{display:grid;padding:4px .75rem 0;}
+.modo-tv .tv-cell{position:relative;overflow:hidden;min-width:0;min-height:0;}
+.modo-tv .tv-cell .card{
+  position:absolute;top:0;left:0;width:var(--tv-bw,300px);height:var(--tv-bh,150px);
+  transform:scale(var(--tv-s,1));transform-origin:0 0;
+  padding:.65rem .8rem;display:flex;flex-direction:column;justify-content:space-between;
+  box-shadow:none;transition:none;
+}
+.modo-tv .card-actions,.modo-tv .card-meta,.modo-tv .sparkline-wrap,.modo-tv .resp-time{display:none!important;}
+.modo-tv .card-header{margin-bottom:.3rem;}
+.modo-tv .card-title{min-width:0;}
+.modo-tv .card-title .card-name{font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.modo-tv .card-title .card-empresa,.modo-tv .card-title .card-ip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.modo-tv .toner-section,.modo-tv .ink-section{margin-bottom:.3rem;}
+.modo-tv .toner-nd,.modo-tv .toner-offline{margin-bottom:.3rem;padding:.35rem .5rem;}
+.modo-tv .toner-pct{font-size:1.3rem;}
+.modo-tv .bar-track{height:10px;}
+.modo-tv .ink-row{margin-bottom:.15rem;}
+.modo-tv .card-footer{margin-top:0;}
+.modo-tv .auto-refresh{font-size:.8rem;bottom:.5rem;right:.75rem;padding:.3rem .7rem;}
+.modo-tv .wake-toast{display:none;}
+.tv-ok{grid-column:1/-1;text-align:center;padding:4rem 1rem;font-size:2.4rem;font-weight:600;color:var(--text2);}
