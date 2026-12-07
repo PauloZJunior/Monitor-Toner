@@ -1,4 +1,4 @@
-FROM python:3.11-slim
+FROM python:3.15-slim
 
 # Logs sem buffer (aparecem na hora no `docker compose logs`) e sem .pyc
 ENV PYTHONUNBUFFERED=1 \
