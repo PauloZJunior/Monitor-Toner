@@ -493,3 +493,26 @@ canvas.sparkline{width:100%;height:32px;display:block;border-radius:var(--radius
 .btn-inline-sm{margin-left:auto;font-size:.75rem;}
 .btn-sm{font-size:.75rem;}
 .toggle-label-sm{font-size:.78rem;}
+
+/* --------------------------------------------------------------------------
+   MODO TV (botão no cabeçalho ou /?tv=1) — letras grandes, só o que precisa de atenção
+   -------------------------------------------------------------------------- */
+.modo-tv .header-left,
+.modo-tv #btnNotificacoes,
+.modo-tv #btnGerenciar,
+.modo-tv #authBadge,
+.modo-tv .header-sep,
+.modo-tv .toolbar,
+.modo-tv .card-actions,
+.modo-tv .card-meta,
+.modo-tv .sparkline-wrap{display:none!important;}
+.modo-tv .grid-container{grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:1.1rem;}
+.modo-tv .card-title .card-name{font-size:1.35rem;}
+.modo-tv .card-ip,.modo-tv .card-empresa,.modo-tv .card-model,.modo-tv .card-setor{font-size:.95rem;}
+.modo-tv .toner-pct,.modo-tv .ink-pct{font-size:1.5rem;}
+.modo-tv .bar-track{height:16px;}
+.modo-tv .s-num{font-size:2.2rem;}
+.modo-tv .summary-item .s-lbl{font-size:.9rem;}
+.modo-tv .auto-refresh{font-size:.85rem;}
+.tv-ok{grid-column:1/-1;text-align:center;padding:4rem 1rem;font-size:3rem;font-weight:600;color:var(--text);}
+.tv-ok small{display:block;margin-top:.8rem;font-size:1.1rem;font-weight:400;color:var(--text2);}

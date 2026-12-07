@@ -5,14 +5,17 @@ Este módulo só FALA COM A REDE: não grava histórico, não envia alertas.
 Isso (feito por modules/poller.py) permite gravar tudo em lote, numa única
 transação, em vez de abrir várias conexões SQLite por impressora.
 """
+import logging
 import select
+import re
 import socket
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 
-from config import OID_SYS_NAME, OID_SERIAL, OID_MAC, SNMP_MAX_WORKERS
+from config import (OID_SYS_NAME, OID_SYS_DESCR, OID_SERIAL, OID_MAC, OID_MAC_ALT,
+                    OID_HR_DEVICE_DESCR, OID_PRT_NAME, SNMP_MAX_WORKERS)
 from snmp_raw import snmp_get_many
 from modules.toner import (
     detectar_fabricante, cor_por_pct,
@@ -21,6 +24,8 @@ from modules.toner import (
 )
 
 PORTAS_ETIQUETA = (9100, 515, 631, 80, 443, 8080)
+
+logger = logging.getLogger("monitor_toner.scanner")
 
 # Timeouts. Em rede local 2 s já é muito; impressora que já estava offline
 # na varredura anterior é testada com 1 s e sem retry, para não atrasar tudo.
@@ -43,6 +48,105 @@ def _formatar_mac(raw):
     except Exception:
         pass
     return None
+
+
+def _texto(v):
+    """Valor SNMP → texto limpo (sem caracteres de controle) ou None."""
+    if v is None:
+        return None
+    if isinstance(v, bytes):
+        v = v.decode("utf-8", errors="ignore")
+    v = re.sub(r"[\x00-\x1f\x7f]+", " ", str(v))
+    v = re.sub(r"\s+", " ", v).strip()
+    return v or None
+
+
+def _limpar_modelo(texto):
+    """
+    Deixa o texto do SNMP com cara de modelo: tira o que vem depois de vírgula/ponto e
+    vírgula (ex.: sysDescr "ZTC ZD421-203dpi ZPL, V84..." → "ZTC ZD421-203dpi ZPL") e limita o tamanho.
+    """
+    t = _texto(texto)
+    if not t:
+        return None
+    t = re.split(r"[;,]", t, maxsplit=1)[0].strip()
+    return t[:60] or None
+
+
+def escolher_modelo(v):
+    """Melhor texto de modelo entre hrDeviceDescr, prtGeneralPrinterName e sysDescr."""
+    for oid in (OID_HR_DEVICE_DESCR, OID_PRT_NAME, OID_SYS_DESCR):
+        m = _limpar_modelo(v.get(oid))
+        # "Hewlett-Packard JetDirect" etc. ainda servem; só descarta valores vazios/curtos demais
+        if m and len(m) >= 3:
+            return m
+    return None
+
+
+def _mac_valido(mac):
+    return bool(mac) and mac not in ("00:00:00:00:00:00", "FF:FF:FF:FF:FF:FF")
+
+
+def escolher_mac(v):
+    for oid in [OID_MAC] + OID_MAC_ALT:
+        m = _formatar_mac(v.get(oid))
+        if _mac_valido(m):
+            return m
+    return None
+
+
+def _serial_valido(s):
+    s = _texto(s)
+    return s[:40] if s and len(s) >= 3 else None
+
+
+# Impressoras térmicas: a consulta SNMP de cadastro só é repetida a cada 1 h — se a
+# impressora não fala SNMP, não vale gastar um timeout em toda varredura.
+_DESCOBERTA_INTERVALO = 3600
+_descoberta_ts: dict = {}
+_descoberta_lock = threading.Lock()
+
+
+def _descobrir_etiqueta(impressora, resultado):
+    """
+    Impressora de etiqueta: busca modelo/série/MAC por SNMP quando faltam. É "melhor
+    esforço": depende de a impressora responder SNMP (Zebra, Elgin, Argox, TSC e Bixolon
+    novas respondem; algumas antigas não). Sem resposta, os campos ficam em branco.
+    """
+    falta = {c: not resultado.get(c) for c in ("modelo", "serial", "mac")}
+    if not any(falta.values()):
+        return
+    imp_id = resultado["id"]
+    agora = time.time()
+    with _descoberta_lock:
+        if agora - _descoberta_ts.get(imp_id, 0) < _DESCOBERTA_INTERVALO:
+            return
+        _descoberta_ts[imp_id] = agora
+    oids = []
+    if falta["modelo"]: oids += [OID_HR_DEVICE_DESCR, OID_PRT_NAME, OID_SYS_DESCR]
+    if falta["serial"]: oids.append(OID_SERIAL)
+    if falta["mac"]:    oids += [OID_MAC] + OID_MAC_ALT
+    v = snmp_get_many(resultado["ip"], impressora.get("community") or "public", oids,
+                      timeout=TIMEOUT_OFFLINE, retries=0)
+    _aplicar_descobertas(resultado, v, falta)
+
+
+def _aplicar_descobertas(resultado, v, falta):
+    """Preenche o resultado e registra em resultado['descobertos'] o que é novo (vai para o banco)."""
+    novos = {}
+    if falta.get("modelo"):
+        m = escolher_modelo(v)
+        if m: novos["modelo"] = m
+    if falta.get("serial"):
+        s = _serial_valido(v.get(OID_SERIAL))
+        if s: novos["serial"] = s
+    if falta.get("mac"):
+        mac = escolher_mac(v)
+        if mac: novos["mac"] = mac
+    for campo, valor in novos.items():
+        resultado[campo] = valor
+    if novos:
+        resultado["descobertos"] = novos
 
 
 def _tcp_alguma_porta_aberta(ip, portas=PORTAS_ETIQUETA, timeout=1.0):
@@ -146,6 +250,10 @@ def consultar_impressora(impressora):
             resultado["status"]         = "online"
             resultado["cor_status"]     = "ok"
             resultado["tempo_resposta"] = t_ms
+            try:
+                _descobrir_etiqueta(impressora, resultado)
+            except Exception as e:           # nunca derruba a varredura por causa disso
+                logger.debug(f"Descoberta SNMP da etiqueta {ip} falhou: {e}")
         _marcar(imp_id, not online)
         return resultado
 
@@ -156,8 +264,10 @@ def consultar_impressora(impressora):
 
         # sysName + serial + MAC num único pacote (serial/MAC só se ainda não cadastrados)
         oids = [OID_SYS_NAME]
-        if not resultado["serial"]: oids.append(OID_SERIAL)
-        if not resultado["mac"]:    oids.append(OID_MAC)
+        falta = {c: not resultado[c] for c in ("modelo", "serial", "mac")}
+        if falta["serial"]: oids.append(OID_SERIAL)
+        if falta["mac"]:    oids += [OID_MAC] + OID_MAC_ALT
+        if falta["modelo"]: oids += [OID_HR_DEVICE_DESCR, OID_PRT_NAME, OID_SYS_DESCR]
 
         if estava_offline:   # já estava fora do ar: teste rápido, sem retry
             v = snmp_get_many(ip, community, oids, timeout=TIMEOUT_OFFLINE, retries=0)
@@ -175,11 +285,8 @@ def consultar_impressora(impressora):
         _marcar(imp_id, False)
         resultado["status"] = "online"
 
-        s = v.get(OID_SERIAL)
-        if s and not resultado["serial"]:
-            resultado["serial"] = str(s).strip()
-        if not resultado["mac"]:
-            resultado["mac"] = _formatar_mac(v.get(OID_MAC))
+        _aplicar_descobertas(resultado, v, falta)
+        modelo = resultado["modelo"]        # se acabou de ser descoberto, já vale para esta leitura
 
         fabricante = detectar_fabricante(modelo)
 

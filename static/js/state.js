@@ -3,6 +3,9 @@ let todosOsDados  = [];
 let filtroStatus  = 'todos';
 let filtroEmpresa = null;
 let filtroTipo    = null;
+let ordenacao     = 'padrao';
+let modoTV        = false;
+let ultimaCarga   = 0;      // Date.now() da última resposta do servidor
 let countdown     = 300;
 let countdownTimer;
 let tabAtual      = 'lista';

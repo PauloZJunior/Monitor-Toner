@@ -13,8 +13,14 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copia o código (data/ excluída via .dockerignore)
 COPY . .
 
-# Cria pasta de dados com permissões corretas
-RUN mkdir -p /app/data && chmod 777 /app/data
+# Usuário comum para rodar o app (o entrypoint começa como root só para acertar
+# a pasta data/ e depois troca para ele — ver docker-entrypoint.sh).
+RUN groupadd --gid 1000 app \
+ && useradd --uid 1000 --gid 1000 --no-create-home --shell /usr/sbin/nologin app \
+ && mkdir -p /app/data \
+ && chown -R app:app /app/data \
+ && sed -i 's/\r$//' /app/docker-entrypoint.sh \
+ && chmod +x /app/docker-entrypoint.sh
 
 EXPOSE 5000
 
@@ -27,6 +33,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
 # 1 worker + várias threads (gthread): o /healthz e o painel continuam
 # respondendo mesmo durante uma varredura. NÃO aumente --workers: a varredura
 # em segundo plano, o cache e o rate limit de login ficam em memória do processo.
+ENTRYPOINT ["/app/docker-entrypoint.sh"]
 CMD ["gunicorn", \
      "--worker-class", "gthread", \
      "--threads", "8", \

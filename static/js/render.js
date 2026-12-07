@@ -16,8 +16,10 @@ function renderizar() {
   });
 
   const grid = document.getElementById('grid');
-  grid.innerHTML = dados.length
-    ? dados.map(criarCard).join('')
+  if (modoTV) { renderizarTV(grid); return; }
+  const lista = ordenarLista(dados, ordenacao);
+  grid.innerHTML = lista.length
+    ? lista.map(criarCard).join('')
     : '<div class="empty-state">Nenhuma impressora encontrada.</div>';
   setTimeout(desenharSparklines, 80);
 }
