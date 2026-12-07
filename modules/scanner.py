@@ -1,0 +1,252 @@
+"""
+modules/scanner.py — Varredura SNMP/TCP das impressoras.
+
+Este módulo só FALA COM A REDE: não grava histórico, não envia alertas.
+Isso (feito por modules/poller.py) permite gravar tudo em lote, numa única
+transação, em vez de abrir várias conexões SQLite por impressora.
+"""
+import select
+import socket
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime
+
+from config import OID_SYS_NAME, OID_SERIAL, OID_MAC, SNMP_MAX_WORKERS
+from snmp_raw import snmp_get_many
+from modules.toner import (
+    detectar_fabricante, cor_por_pct,
+    ler_toner_padrao, ler_toner_brother,
+    ler_toner_ricoh, ler_toner_epson,
+)
+
+PORTAS_ETIQUETA = (9100, 515, 631, 80, 443, 8080)
+
+# Timeouts. Em rede local 2 s já é muito; impressora que já estava offline
+# na varredura anterior é testada com 1 s e sem retry, para não atrasar tudo.
+TIMEOUT_PROBE   = 2
+TIMEOUT_OFFLINE = 1
+
+# IDs de impressoras que ficaram offline na última varredura.
+_offline_ids: set = set()
+_offline_lock = threading.Lock()
+
+
+def _formatar_mac(raw):
+    try:
+        if isinstance(raw, bytes) and len(raw) == 6:
+            return ":".join(f"{b:02X}" for b in raw)
+        if isinstance(raw, str) and raw:
+            clean = raw.replace(":", "").replace("-", "").replace(" ", "")
+            if len(clean) == 12:
+                return ":".join(clean[i:i + 2].upper() for i in range(0, 12, 2))
+    except Exception:
+        pass
+    return None
+
+
+def _tcp_alguma_porta_aberta(ip, portas=PORTAS_ETIQUETA, timeout=1.0):
+    """
+    Testa TODAS as portas ao mesmo tempo (sockets não bloqueantes + select),
+    em no máximo `timeout` segundos no total — antes eram até 6 × 2 s em fila.
+    """
+    socks = []
+    try:
+        for porta in portas:
+            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            s.setblocking(False)
+            try:
+                s.connect_ex((ip, porta))
+            except OSError:
+                s.close()
+                continue
+            socks.append(s)
+
+        pendentes = list(socks)
+        fim = time.monotonic() + timeout
+        while pendentes:
+            restante = fim - time.monotonic()
+            if restante <= 0:
+                break
+            _, gravaveis, _ = select.select([], pendentes, [], restante)
+            for s in gravaveis:
+                if s.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR) == 0:
+                    return True          # conectou: impressora online
+                pendentes.remove(s)      # recusou (RST): porta fechada
+        return False
+    finally:
+        for s in socks:
+            try:
+                s.close()
+            except OSError:
+                pass
+
+
+def _testar_tcp(ip, portas=PORTAS_ETIQUETA, timeout=1.0):
+    """
+    Conectividade da impressora de etiqueta.
+    1. TCP nas portas comuns de impressão (em paralelo);
+    2. fallback: SNMP sysName (Zebra/Argox costumam responder SNMP mesmo sem TCP).
+    (O antigo teste "UDP porta 9" foi removido: não confirma que o host existe e
+    retornava False antes de chegar ao fallback SNMP.)
+    """
+    if _tcp_alguma_porta_aberta(ip, portas, timeout):
+        return True
+    v = snmp_get_many(ip, "public", [OID_SYS_NAME], timeout=TIMEOUT_OFFLINE, retries=0)
+    return bool(v[OID_SYS_NAME])
+
+
+def _marcar(imp_id, offline):
+    with _offline_lock:
+        if offline:
+            _offline_ids.add(imp_id)
+        else:
+            _offline_ids.discard(imp_id)
+
+
+def _novo_resultado(impressora):
+    ip = impressora.get("ip", "")
+    return {
+        "id":        impressora.get("id"),
+        "nome":      impressora.get("nome", ip),
+        "ip":        ip,
+        "modelo":    impressora.get("modelo", ""),
+        "tipo":      impressora.get("tipo", "toner") or "toner",
+        "setor":     impressora.get("setor", ""),
+        "empresa":   impressora.get("empresa", ""),
+        "serial":    impressora.get("serial") or None,
+        "mac":       impressora.get("mac") or None,
+        "status":    "offline",
+        "percentual": None,
+        "nivel": None, "nivel_max": None,
+        "tintas": None,
+        "cor_status": "offline",
+        "tempo_resposta": None,
+        "sparkline": [],
+        "ultima_atualizacao": datetime.now().strftime("%H:%M:%S"),
+    }
+
+
+def consultar_impressora(impressora):
+    """Consulta UMA impressora e devolve o dict de resultado (sem efeitos no banco)."""
+    resultado = _novo_resultado(impressora)
+    ip        = resultado["ip"]
+    community = impressora.get("community", "public")
+    modelo    = resultado["modelo"]
+    tipo      = resultado["tipo"]
+    imp_id    = resultado["id"]
+
+    t_inicio = time.monotonic()
+
+    # ── Etiqueta: verifica apenas conectividade ───────
+    if tipo == "etiqueta":
+        online = _testar_tcp(ip)
+        t_ms = round((time.monotonic() - t_inicio) * 1000)
+        if online:
+            resultado["status"]         = "online"
+            resultado["cor_status"]     = "ok"
+            resultado["tempo_resposta"] = t_ms
+        _marcar(imp_id, not online)
+        return resultado
+
+    # ── Toner/Tinta: via SNMP ─────────────────────────
+    try:
+        with _offline_lock:
+            estava_offline = imp_id in _offline_ids
+
+        # sysName + serial + MAC num único pacote (serial/MAC só se ainda não cadastrados)
+        oids = [OID_SYS_NAME]
+        if not resultado["serial"]: oids.append(OID_SERIAL)
+        if not resultado["mac"]:    oids.append(OID_MAC)
+
+        if estava_offline:   # já estava fora do ar: teste rápido, sem retry
+            v = snmp_get_many(ip, community, oids, timeout=TIMEOUT_OFFLINE, retries=0)
+        else:
+            v = snmp_get_many(ip, community, oids, timeout=TIMEOUT_PROBE, retries=1)
+
+        t_ms = round((time.monotonic() - t_inicio) * 1000)
+        resultado["tempo_resposta"] = t_ms
+
+        sys_name = v.get(OID_SYS_NAME)
+        if not sys_name:
+            _marcar(imp_id, True)
+            return resultado
+
+        _marcar(imp_id, False)
+        resultado["status"] = "online"
+
+        s = v.get(OID_SERIAL)
+        if s and not resultado["serial"]:
+            resultado["serial"] = str(s).strip()
+        if not resultado["mac"]:
+            resultado["mac"] = _formatar_mac(v.get(OID_MAC))
+
+        fabricante = detectar_fabricante(modelo)
+
+        if fabricante == "epson":
+            tintas = ler_toner_epson(ip, community)
+            if tintas:
+                resultado["tintas"]     = tintas
+                resultado["percentual"] = min(t["pct"] for t in tintas)
+                resultado["cor_status"] = cor_por_pct(resultado["percentual"])
+                resultado["tipo_display"] = "tinta"
+            else:
+                resultado["cor_status"] = "sem_dados"
+
+        elif fabricante == "brother":
+            pct, nota = ler_toner_brother(ip, community)
+            if pct is not None and nota != "nd":
+                resultado["percentual"] = pct
+                resultado["cor_status"] = cor_por_pct(pct)
+            else:
+                resultado["cor_status"] = "sem_dados"
+
+        elif fabricante == "ricoh":
+            pct, _ = ler_toner_ricoh(ip, community)
+            if pct is None:
+                pct, cur, mx = ler_toner_padrao(ip, community)
+                resultado["nivel"] = cur; resultado["nivel_max"] = mx
+            if pct is not None:
+                resultado["percentual"] = pct
+                resultado["cor_status"] = cor_por_pct(pct)
+            else:
+                resultado["cor_status"] = "sem_dados"
+
+        else:
+            pct, cur, mx = ler_toner_padrao(ip, community)
+            if pct is None: pct, _ = ler_toner_ricoh(ip, community)
+            if pct is None: pct, _ = ler_toner_brother(ip, community)
+            if pct is not None:
+                resultado["percentual"] = pct
+                resultado["nivel"] = cur; resultado["nivel_max"] = mx
+                resultado["cor_status"] = cor_por_pct(pct)
+            else:
+                resultado["cor_status"] = "sem_dados"
+
+    except Exception as e:
+        resultado["erro"] = str(e)
+
+    return resultado
+
+
+def _resultado_falha(imp):
+    r = _novo_resultado(imp)
+    r["ultima_atualizacao"] = datetime.now().strftime("%H:%M:%S")
+    return r
+
+
+def consultar_todas(impressoras):
+    """Consulta todas em paralelo (SNMP_MAX_WORKERS threads) e ordena por urgência."""
+    resultados = []
+    with ThreadPoolExecutor(max_workers=SNMP_MAX_WORKERS) as ex:
+        futures = {ex.submit(consultar_impressora, imp): imp for imp in impressoras}
+        for f in as_completed(futures):
+            try:
+                resultados.append(f.result())
+            except Exception:
+                resultados.append(_resultado_falha(futures[f]))
+    ordem = {"critico": 0, "baixo": 1, "medio": 2, "ok": 3, "sem_dados": 4, "offline": 5}
+    resultados.sort(key=lambda x: (
+        ordem.get(x["cor_status"], 9), x.get("empresa", ""), x.get("setor", ""), x.get("nome", "")
+    ))
+    return resultados

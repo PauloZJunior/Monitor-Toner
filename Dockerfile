@@ -20,7 +20,12 @@ EXPOSE 5000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
   CMD python3 -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:5000/healthz', timeout=3).status == 200 else 1)" || exit 1
 
+# 1 worker + várias threads (gthread): o /healthz e o painel continuam
+# respondendo mesmo durante uma varredura. NÃO aumente --workers: a varredura
+# em segundo plano, o cache e o rate limit de login ficam em memória do processo.
 CMD ["gunicorn", \
+     "--worker-class", "gthread", \
+     "--threads", "8", \
      "--workers", "1", \
      "--bind", "0.0.0.0:5000", \
      "--timeout", "120", \

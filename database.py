@@ -6,21 +6,39 @@ import sqlite3, os
 from config import DB_PATH
 
 
+class _Conn(sqlite3.Connection):
+    """
+    Conexão que FECHA ao sair do `with`.
+    No sqlite3 padrão, `with conn:` só faz commit/rollback e deixa a conexão
+    aberta até o coletor de lixo agir — com várias threads isso acumula
+    conexões e descritores de arquivo. Com esta subclasse, todo
+    `with get_conn() as conn:` do projeto passa a fechar corretamente.
+    """
+    def __exit__(self, *exc):
+        try:
+            return super().__exit__(*exc)
+        finally:
+            self.close()
+
+
 def get_conn():
     try:
         os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
     except OSError:
         pass  # pasta já existe ou permissão negada — sqlite tentará criar o arquivo diretamente
-    conn = sqlite3.connect(DB_PATH, timeout=10, check_same_thread=False)
+    conn = sqlite3.connect(DB_PATH, timeout=10, check_same_thread=False, factory=_Conn)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")  # WAL: melhor concorrência, evita locks no Docker
+    # journal_mode=WAL é persistente no arquivo (definido uma vez em init_db);
+    # aqui só o que vale por conexão.
     conn.execute("PRAGMA synchronous=NORMAL")
+    conn.execute("PRAGMA foreign_keys=ON")   # faz o ON DELETE CASCADE do histórico funcionar
     return conn
 
 
 def init_db():
     """Cria todas as tabelas e aplica migrações silenciosas."""
     with get_conn() as conn:
+        conn.execute("PRAGMA journal_mode=WAL")  # WAL: melhor concorrência, evita locks no Docker
         # ── Impressoras ──────────────────────────────────
         conn.execute("""
             CREATE TABLE IF NOT EXISTS impressoras (
@@ -55,6 +73,12 @@ def init_db():
         conn.execute("""
             CREATE INDEX IF NOT EXISTS idx_historico_imp_data
             ON historico(impressora_id, registrado_em DESC)
+        """)
+
+        # Índice só por data: a limpeza de registros antigos não varre mais a tabela toda
+        conn.execute("""
+            CREATE INDEX IF NOT EXISTS idx_historico_data
+            ON historico(registrado_em)
         """)
 
         # ── Configuração de notificações ──────────────────
@@ -209,29 +233,82 @@ def buscar_historico_resumido(impressora_id, limite=48):
     """Retorna últimas N leituras para sparkline no card."""
     with get_conn() as conn:
         rows = conn.execute("""
-            SELECT percentual, registrado_em
+            SELECT percentual, status, tempo_resposta, registrado_em
             FROM historico
             WHERE impressora_id = ?
               AND percentual IS NOT NULL
-            ORDER BY registrado_em DESC
+            ORDER BY registrado_em DESC, id DESC
             LIMIT ?
         """, (impressora_id, limite)).fetchall()
         return [dict(r) for r in reversed(rows)]
 
 
-def limpar_historico_antigo(dias=90):
-    """Remove registros mais antigos que N dias e compacta o banco."""
+def buscar_sparklines(ids, limite=48):
+    """
+    Sparklines de VÁRIAS impressoras com uma única conexão.
+    Devolve {impressora_id: [percentual, ...]} (do mais antigo ao mais novo).
+    """
+    resultado = {}
+    if not ids:
+        return resultado
+    with get_conn() as conn:
+        for id_ in ids:
+            rows = conn.execute("""
+                SELECT percentual FROM historico
+                WHERE impressora_id = ? AND percentual IS NOT NULL
+                ORDER BY registrado_em DESC, id DESC
+                LIMIT ?
+            """, (id_, limite)).fetchall()
+            resultado[id_] = [r["percentual"] for r in reversed(rows)]
+    return resultado
+
+
+def ultimo_historico(impressora_id):
+    """Última leitura gravada de uma impressora (dict) ou None."""
+    with get_conn() as conn:
+        r = conn.execute("""
+            SELECT percentual, status, tempo_resposta, registrado_em
+            FROM historico WHERE impressora_id = ?
+            ORDER BY registrado_em DESC, id DESC LIMIT 1
+        """, (impressora_id,)).fetchone()
+        return dict(r) if r else None
+
+
+def salvar_historico_lote(linhas):
+    """
+    Grava várias leituras numa ÚNICA transação.
+    linhas: [(impressora_id, percentual, status, tempo_resposta), ...]
+    """
+    if not linhas:
+        return
+    with get_conn() as conn:
+        conn.executemany("""
+            INSERT INTO historico (impressora_id, percentual, status, tempo_resposta)
+            VALUES (?, ?, ?, ?)
+        """, linhas)
+        conn.commit()
+
+
+def limpar_historico_antigo(dias=90, vacuum_minimo=1000):
+    """
+    Remove registros mais antigos que N dias (e histórico órfão de impressoras
+    excluídas). Só roda VACUUM — que bloqueia o banco — se a limpeza removeu
+    bastante coisa (>= vacuum_minimo linhas).
+    """
     with get_conn() as conn:
         cur = conn.execute("""
             DELETE FROM historico
             WHERE registrado_em < datetime('now', ?, 'localtime')
         """, (f"-{dias} days",))
-        conn.commit()
         removidos = cur.rowcount
-        if removidos > 0:
-            # VACUUM recupera espaço após deleções em massa
-            conn.execute("VACUUM")
-            conn.commit()
+        cur = conn.execute("""
+            DELETE FROM historico
+            WHERE impressora_id NOT IN (SELECT id FROM impressoras)
+        """)
+        removidos += cur.rowcount
+        conn.commit()
+        if removidos >= vacuum_minimo:
+            conn.execute("VACUUM")  # recupera espaço após deleções em massa
         return removidos
 
 
@@ -291,6 +368,17 @@ def registrar_alerta_enviado(impressora_id, nivel):
             ON CONFLICT(impressora_id, nivel_alerta)
             DO UPDATE SET enviado_em=datetime('now','localtime')
         """, (impressora_id, nivel))
+        conn.commit()
+
+
+def limpar_alertas_resolvidos_lote(ids):
+    """Remove alertas de várias impressoras de uma vez (uma conexão, um DELETE)."""
+    ids = list(ids)
+    if not ids:
+        return
+    marcas = ",".join("?" * len(ids))
+    with get_conn() as conn:
+        conn.execute(f"DELETE FROM alertas_enviados WHERE impressora_id IN ({marcas})", ids)
         conn.commit()
 
 

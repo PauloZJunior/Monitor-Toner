@@ -17,6 +17,7 @@ from database import (
     criar_impressora, atualizar_impressora, excluir_impressora,
 )
 from routes.auth import requer_autenticacao
+from modules.poller import invalidar
 
 crud_bp = Blueprint("crud", __name__, url_prefix="/gerenciar")
 
@@ -105,6 +106,7 @@ def criar():
 
     try:
         novo_id = criar_impressora(dados_limpos)
+        invalidar()
         return jsonify({
             "sucesso": True,
             "id": novo_id,
@@ -139,6 +141,7 @@ def atualizar(id_):
     try:
         dados_limpos["ativo"] = dados.get("ativo", 1)
         atualizar_impressora(id_, dados_limpos)
+        invalidar()
         return jsonify({"sucesso": True, "mensagem": "Impressora atualizada com sucesso"})
     except Exception as e:
         return jsonify({"erro": str(e)}), 500
@@ -153,6 +156,7 @@ def excluir(id_):
 
     try:
         excluir_impressora(id_)
+        invalidar()
         return jsonify({"sucesso": True, "mensagem": "Impressora removida com sucesso"})
     except Exception as e:
         return jsonify({"erro": str(e)}), 500

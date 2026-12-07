@@ -101,7 +101,7 @@ def inicializar():
         if n > 0:
             logger.info(f"Importadas {n} impressoras do JSON para o banco")
             os.rename(json_antigo, json_antigo + ".migrado")
-    # Limpa histórico com mais de 90 dias
+    # Limpa histórico antigo (depois disso, o poller repete a limpeza uma vez por dia)
     limpar_historico_antigo(dias=90)
 
 # Executa inicialização ao carregar o app (funciona com Gunicorn)
@@ -109,6 +109,13 @@ try:
     inicializar()
 except Exception as e:
     logger.error(f"Erro na inicialização: {e}")
+
+# Varredura das impressoras em segundo plano (ver modules/poller.py).
+# MONITOR_POLLER=0 desliga (útil em testes); sem poller, a primeira requisição
+# ao painel faz a varredura sob demanda.
+if os.environ.get("MONITOR_POLLER", "1") != "0":
+    from modules.poller import iniciar as iniciar_poller
+    iniciar_poller()
 
 TEMPLATE_DIR = os.path.join(os.path.dirname(__file__), "templates")
 
