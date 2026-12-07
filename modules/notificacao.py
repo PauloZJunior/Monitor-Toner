@@ -19,7 +19,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from database import (
     get_config_notificacao, alerta_ja_enviado,
     registrar_alerta_enviado, limpar_alertas_resolvidos,
-    limpar_alertas_resolvidos_lote,
+    limpar_alertas_resolvidos_lote, limpar_alertas_outros_niveis,
 )
 
 logger = logging.getLogger("monitor_toner.notificacao")
@@ -279,7 +279,10 @@ def processar_notificacoes(impressora, percentual, cfg=None, limpar=True):
     cor_status   = impressora.get("cor_status","")
     imp_id       = impressora["id"]
     nivel_config = cfg.get("nivel_alerta","critico")
-    intervalo    = int(cfg.get("intervalo_horas", 4))
+    try:
+        intervalo = int(cfg.get("intervalo_horas", 0) or 0)
+    except (TypeError, ValueError):
+        intervalo = 0          # 0 = avisa uma vez por nível (não repete)
 
     # Impressora voltou ao normal — limpa alertas enviados
     if cor_status in ("ok", "offline", "sem_dados"):
@@ -296,7 +299,7 @@ def processar_notificacoes(impressora, percentual, cfg=None, limpar=True):
     if not deve_alertar:
         return
 
-    # Evita spam — respeita intervalo configurado
+    # Evita spam: com intervalo 0 avisa uma única vez por nível; com N horas, repete a cada N
     if alerta_ja_enviado(imp_id, cor_status, intervalo):
         return
 
@@ -333,6 +336,10 @@ def processar_lote(resultados):
     resolvidos = [r["id"] for r in resultados
                   if r.get("id") and r.get("cor_status") in ("ok", "offline", "sem_dados")]
     limpar_alertas_resolvidos_lote(resolvidos)
+    # Mudou de nível (ex.: crítico → baixo)? O aviso do nível anterior deixa de valer.
+    limpar_alertas_outros_niveis(
+        [(r["id"], r["cor_status"]) for r in resultados
+         if r.get("id") and r.get("cor_status") in ("critico", "baixo", "medio")])
     for r in resultados:
         if r.get("percentual") is None:
             continue

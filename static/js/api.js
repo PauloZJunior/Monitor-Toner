@@ -18,8 +18,10 @@ async function carregarDados(forcar = false) {
     document.getElementById('s-critico').textContent = data.resumo.criticas + data.resumo.baixas;
     document.getElementById('s-offline').textContent = data.resumo.offline;
     document.getElementById('lastUpdate').textContent = data.atualizado_em;
+    ultimaCarga = Date.now();
     popularEmpresas(todosOsDados);
     renderizar();
+    atualizarTituloAba(data.resumo);
     clearInterval(countdownTimer);
     // próximo refresh logo depois da próxima varredura do servidor
     countdown = Math.max(15, (data.intervalo_varredura || 300) - (data.idade_segundos || 0) + 5);
@@ -42,6 +44,7 @@ async function carregarDados(forcar = false) {
 
 function iniciarCountdown() {
   countdownTimer = setInterval(() => {
+    if (document.hidden) return;      // aba escondida: não conta nem consulta (volta em painel.js)
     countdown--;
     const m = Math.floor(countdown / 60);
     const s = String(countdown % 60).padStart(2, '0');

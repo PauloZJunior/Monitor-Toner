@@ -1,0 +1,2 @@
+# Scripts de shell precisam de quebra de linha Unix (LF), senão o container não inicia
+*.sh text eol=lf

@@ -21,22 +21,37 @@ from datetime import datetime
 from config import (
     POLL_INTERVAL_SEGUNDOS, FORCAR_MIN_SEGUNDOS, HISTORICO_RETENCAO_DIAS,
 )
-from database import listar_impressoras, limpar_historico_antigo
+from database import listar_impressoras, limpar_historico_antigo, salvar_dados_descobertos
 from modules.scanner import consultar_todas, consultar_impressora
 from modules.historico import registrar_lote, obter_sparklines
 from modules.notificacao import agendar_notificacoes
+from modules import backup
 
 logger = logging.getLogger("monitor_toner.poller")
 
 _scan_lock   = threading.Lock()   # single-flight: uma varredura por vez
 _estado_lock = threading.Lock()
-_estado      = {"payload": None, "ts": 0.0}
+_estado      = {"payload": None, "ts": 0.0, "duracao": 0.0, "erros": 0}
 _acordar     = threading.Event()  # acorda o poller antes do próximo ciclo
 _thread      = None
 
 
 def _pos_processar(resultados):
     """Histórico (1 transação), sparklines (1 conexão) e alertas (em segundo plano)."""
+    # Modelo/série/MAC descobertos por SNMP entram no cadastro (só onde estava vazio).
+    # O campo "descobertos" é interno: sai do resultado antes de ir para o painel.
+    descobertos = [(r["id"], r.pop("descobertos")) for r in resultados
+                   if r.get("id") and r.get("descobertos")]
+    for r in resultados:
+        r.pop("descobertos", None)
+    if descobertos:
+        try:
+            salvar_dados_descobertos(descobertos)
+            logger.info("Dados descobertos por SNMP e salvos no cadastro: " +
+                        ", ".join(f"#{i} {sorted(d)}" for i, d in descobertos))
+        except Exception as e:
+            logger.error(f"Falha ao salvar dados descobertos: {e}")
+
     try:
         registrar_lote(resultados)
     except Exception as e:
@@ -99,6 +114,7 @@ def varrer(max_idade=0):
         payload = _montar_payload(dados)
         with _estado_lock:
             _estado["payload"], _estado["ts"] = payload, time.time()
+            _estado["duracao"] = time.monotonic() - t0
         logger.info(f"Varredura: {len(dados)} impressoras em {time.monotonic() - t0:.1f}s")
         return payload, 0.0
     finally:
@@ -126,6 +142,13 @@ def ultimo_payload():
         return _estado["payload"]
 
 
+def estatisticas():
+    """Números da última varredura, para o /metrics."""
+    with _estado_lock:
+        return {"ts": _estado["ts"], "duracao": _estado["duracao"], "erros": _estado["erros"],
+                "payload": _estado["payload"], "poller_vivo": bool(_thread and _thread.is_alive())}
+
+
 def invalidar():
     """Chamar após criar/editar/excluir impressora: próxima leitura reflete a mudança."""
     with _estado_lock:
@@ -139,7 +162,10 @@ def _loop():
         try:
             varrer()
         except Exception as e:
+            with _estado_lock:
+                _estado["erros"] += 1
             logger.error(f"Erro na varredura: {e}")
+        backup.backup_se_necessario()              # 1 cópia por dia do banco (data/backups)
         if time.time() - ultima_limpeza > 86400:   # limpeza diária do histórico
             try:
                 n = limpar_historico_antigo(dias=HISTORICO_RETENCAO_DIAS)

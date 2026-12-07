@@ -52,6 +52,14 @@ document.addEventListener('DOMContentLoaded', function () {
     filtrarTipo(this.value || null);
   });
 
+  const selOrdem = document.getElementById('selOrdem');
+  if (selOrdem) selOrdem.addEventListener('change', function () {
+    ordenarPor(this.value);
+  });
+
+  const btnTV = document.getElementById('btnTV');
+  if (btnTV) btnTV.addEventListener('click', () => alternarModoTV());
+
   /* ══════════════════════════════════════════
      WAKE TOAST
   ══════════════════════════════════════════ */

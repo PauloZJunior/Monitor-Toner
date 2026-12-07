@@ -146,7 +146,8 @@ Todas as rotas de leitura são públicas; as de escrita (cadastro/edição/exclu
 | PUT    | `/gerenciar/impressoras/<id>` 🔒 | Atualiza impressora                             |
 | DELETE | `/gerenciar/impressoras/<id>` 🔒 | Remove impressora                               |
 | GET    | `/historico/impressoras/<id>`   | Histórico detalhado + previsão de esgotamento   |
-| GET    | `/notificacao/config`           | Retorna configuração de notificações            |
+| GET    | `/notificacao/config` 🔒        | Retorna configuração de notificações            |
+| GET    | `/metrics` 🔒                   | Métricas Prometheus (sessão admin ou `METRICS_TOKEN`) |
 | POST   | `/notificacao/config` 🔒        | Salva configuração de notificações              |
 | POST   | `/notificacao/testar/email` 🔒  | Envia e-mail de teste                           |
 | POST   | `/notificacao/testar/webhook` 🔒| Envia webhook de teste                          |
@@ -168,3 +169,21 @@ Todas as rotas de leitura são públicas; as de escrita (cadastro/edição/exclu
 - Aplicação espera rodar atrás de um proxy reverso (Traefik) — o app já usa `ProxyFix` para reconhecer o IP real do cliente a partir do cabeçalho `X-Forwarded-For`.
 
 ---
+
+---
+
+## Cadastro simplificado: só nome, IP e tipo
+
+Ao cadastrar, basta informar **nome, IP e tipo** (A4 ou etiqueta). O **modelo**, o **número de série** e o **MAC** são descobertos por SNMP na varredura e gravados no cadastro (só nos campos que estiverem vazios — o que você digitar nunca é sobrescrito).
+
+- **A4 (toner/tinta):** lê `hrDeviceDescr`, `prtGeneralPrinterName` e `sysDescr` para o modelo; com o modelo descoberto, o painel já escolhe o leitor certo (Epson, Brother, Ricoh ou padrão).
+- **Etiqueta (térmica):** o mesmo, em *melhor esforço*: depende da impressora responder SNMP (e da community correta). Se não responder, os campos ficam em branco e a nova tentativa só ocorre a cada 1 hora, sem atrasar a varredura.
+
+## Operação
+
+- **Backup:** uma cópia compactada do banco por dia em `data/backups/` (7 dias; `BACKUP_ATIVO`, `BACKUP_RETENCAO_DIAS`). Restaurar: `gunzip -c data/backups/impressoras-AAAAMMDD-HHMMSS.db.gz > data/impressoras.db` com o container parado. **As chaves `data/.vault_key` e `data/.secret_key` não entram no backup** — guarde uma cópia à parte.
+- **/metrics:** formato Prometheus (impressoras por situação, nível por impressora, duração e idade da última varredura). Defina `METRICS_TOKEN` no `.env` e use `Authorization: Bearer <token>` (Grafana, Zabbix, Uptime Kuma).
+- **Logs em JSON:** `LOG_FORMAT=json`.
+- **Container sem root:** o entrypoint acerta o dono de `data/` e passa a rodar o Gunicorn como usuário comum (UID 1000).
+- **Sem CDN:** Chart.js e as fontes são servidos pelo próprio painel (funciona sem internet); os arquivos estáticos têm cache de longo prazo, com versão automática.
+- **Modo TV:** botão no cabeçalho ou `/?tv=1` — tela cheia só com o que precisa de atenção. `Esc` sai.

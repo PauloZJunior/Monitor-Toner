@@ -25,7 +25,7 @@ async function abrirNotificacoes() {
     document.getElementById('nWebhookUrl').value     = cfg.webhook_url || '';
     document.getElementById('nWebhookTipo').value    = cfg.webhook_tipo || 'generic';
     document.getElementById('nNivel').value          = cfg.nivel_alerta || 'critico';
-    document.getElementById('nIntervalo').value      = cfg.intervalo_horas || '4';
+    document.getElementById('nIntervalo').value      = cfg.intervalo_horas ?? '0';
   } catch(e) {
     console.error('Erro ao carregar config notificações:', e);
   }

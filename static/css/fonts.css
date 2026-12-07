@@ -1,0 +1,12 @@
+/* Fontes servidas pelo próprio painel (sem depender do Google Fonts).
+   Barlow, Barlow Condensed e Share Tech Mono — licença SIL OFL (ver static/fonts/OFL-*.txt).
+   Subconjunto latino (português) para o arquivo ficar pequeno. */
+@font-face{font-family:'Barlow';font-style:normal;font-weight:300;font-display:swap;src:url('../fonts/Barlow-Light.woff') format('woff');}
+@font-face{font-family:'Barlow';font-style:normal;font-weight:400;font-display:swap;src:url('../fonts/Barlow-Regular.woff') format('woff');}
+@font-face{font-family:'Barlow';font-style:normal;font-weight:500;font-display:swap;src:url('../fonts/Barlow-Medium.woff') format('woff');}
+@font-face{font-family:'Barlow';font-style:normal;font-weight:600;font-display:swap;src:url('../fonts/Barlow-SemiBold.woff') format('woff');}
+@font-face{font-family:'Barlow';font-style:normal;font-weight:700;font-display:swap;src:url('../fonts/Barlow-Bold.woff') format('woff');}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:400;font-display:swap;src:url('../fonts/BarlowCondensed-Regular.woff') format('woff');}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:600;font-display:swap;src:url('../fonts/BarlowCondensed-SemiBold.woff') format('woff');}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:700;font-display:swap;src:url('../fonts/BarlowCondensed-Bold.woff') format('woff');}
+@font-face{font-family:'Share Tech Mono';font-style:normal;font-weight:400;font-display:swap;src:url('../fonts/ShareTechMono-Regular.woff') format('woff');}

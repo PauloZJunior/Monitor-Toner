@@ -188,6 +188,24 @@ def excluir_impressora(id_):
         conn.commit()
 
 
+def salvar_dados_descobertos(lote):
+    """
+    lote = [(impressora_id, {"modelo":..., "serial":..., "mac":...}), ...]
+    Grava o que a varredura descobriu via SNMP, mas SÓ nos campos que estão vazios:
+    nunca sobrescreve o que a pessoa digitou no cadastro.
+    """
+    campos = ("modelo", "serial", "mac")
+    with get_conn() as conn:
+        for imp_id, dados in lote:
+            for campo in campos:
+                valor = (dados or {}).get(campo)
+                if valor:
+                    conn.execute(
+                        f"UPDATE impressoras SET {campo}=? "
+                        f"WHERE id=? AND (COALESCE({campo},'')='')", (valor, imp_id))
+        conn.commit()
+
+
 def importar_json(caminho_json):
     import json
     if not os.path.exists(caminho_json):
@@ -327,7 +345,7 @@ def get_config_notificacao():
         "webhook_url":       "",
         "webhook_tipo":      "generic",
         "nivel_alerta":      "critico",
-        "intervalo_horas":   "4",
+        "intervalo_horas":   "0",      # 0 = avisa uma vez e só repete se piorar ou após resolver
     }
     with get_conn() as conn:
         rows = conn.execute("SELECT chave, valor FROM config_notificacao").fetchall()
@@ -350,14 +368,38 @@ def salvar_config_notificacao(configs: dict):
 
 # ── ALERTAS ENVIADOS ──────────────────────────────────
 def alerta_ja_enviado(impressora_id, nivel, horas=4):
-    """Verifica se já enviou alerta recente para evitar spam."""
+    """
+    Já avisou sobre este nível? Com `horas` > 0, só conta se o aviso for recente
+    (repete depois disso). Com horas = 0 (ou None) conta qualquer aviso anterior:
+    o alerta só é enviado UMA vez por nível, até a impressora ser resolvida.
+    """
     with get_conn() as conn:
-        row = conn.execute("""
-            SELECT enviado_em FROM alertas_enviados
-            WHERE impressora_id=? AND nivel_alerta=?
-              AND enviado_em >= datetime('now', ?, 'localtime')
-        """, (impressora_id, nivel, f"-{horas} hours")).fetchone()
+        if not horas:
+            row = conn.execute(
+                "SELECT 1 FROM alertas_enviados WHERE impressora_id=? AND nivel_alerta=?",
+                (impressora_id, nivel)).fetchone()
+        else:
+            row = conn.execute("""
+                SELECT enviado_em FROM alertas_enviados
+                WHERE impressora_id=? AND nivel_alerta=?
+                  AND enviado_em >= datetime('now', ?, 'localtime')
+            """, (impressora_id, nivel, f"-{horas} hours")).fetchone()
         return row is not None
+
+
+def limpar_alertas_outros_niveis(pares):
+    """
+    pares = [(impressora_id, nivel_atual), ...]. Apaga os avisos dos OUTROS níveis
+    dessas impressoras. Assim, se uma impressora vai de crítico → baixo → crítico,
+    o segundo "crítico" gera um aviso novo (o antigo já não vale).
+    """
+    pares = list(pares)
+    if not pares:
+        return
+    with get_conn() as conn:
+        conn.executemany(
+            "DELETE FROM alertas_enviados WHERE impressora_id=? AND nivel_alerta<>?", pares)
+        conn.commit()
 
 
 def registrar_alerta_enviado(impressora_id, nivel):
