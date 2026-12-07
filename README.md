@@ -168,7 +168,3 @@ Todas as rotas de leitura são públicas; as de escrita (cadastro/edição/exclu
 - Aplicação espera rodar atrás de um proxy reverso (Traefik) — o app já usa `ProxyFix` para reconhecer o IP real do cliente a partir do cabeçalho `X-Forwarded-For`.
 
 ---
-
-## Licença
-
-Defina a licença que preferir (MIT, uso interno, etc.) — não incluída por padrão.
