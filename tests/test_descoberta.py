@@ -236,3 +236,29 @@ def test_snmp_get_many_isola_o_oid_culpado_com_erro2_indice0():
         v = snmp_raw.snmp_get_many("127.0.0.1", "public", [SYS, DESCR, SERIAL, MAC1], timeout=0.5, port=ag.port, retries=0)
     assert v[SYS] == "SP 3710SF" and v[DESCR] == "RICOH" and v[MAC1] == MAC_BYTES and v[SERIAL] is None
     assert v.respondeu
+
+
+def test_ricoh_serial_vem_do_ramo_proprietario_quando_o_padrao_nao_existe(amb, monkeypatch):
+    RICOH_SERIAL = "1.3.6.1.4.1.367.3.2.1.2.1.4.0"
+    scanner._ricoh_ts.clear()        # o limite de 1 consulta/hora é global do processo
+    ag = FakeSnmpAgent({SYS: "SP 3710SF", DESCR: "RICOH SP 3710SF", HRDESCR: "RICOH SP 3710SF", MAC1: MAC_BYTES,
+                        RICOH_SERIAL: "E1234567890",
+                        f"{D}.1": "Black Toner", f"{MX}.1": 100, f"{CU}.1": 40},
+                       host="127.0.0.1", gen_err_oids=[SERIAL], erro_status=2, erro_indice_zero=True)
+    try:
+        portas = {"127.0.0.1": ag.port}
+        orig_many, orig_um = snmp_raw.snmp_get_many, snmp_raw.snmp_get
+        monkeypatch.setattr(scanner, "snmp_get_many",
+                            lambda ip, c, oids, timeout=2, port=161, **k: orig_many(ip, c, oids, timeout=timeout, port=portas.get(ip, 1), **k))
+        monkeypatch.setattr(scanner, "snmp_get",
+                            lambda ip, c, oid, timeout=2, port=161, **k: orig_um(ip, c, oid, timeout=timeout, port=portas.get(ip, 1), **k))
+        monkeypatch.setattr(toner, "snmp_get_many",
+                            lambda ip, c, oids, timeout=2, port=161, **k: orig_many(ip, c, oids, timeout=timeout, port=portas.get(ip, 1), **k))
+        database.criar_impressora({"nome": "RicohSerie", "ip": "127.0.0.1", "modelo": "Ricoh SP 3710SF"})
+        r = varrer()["RicohSerie"]
+        assert r["status"] == "online" and r["serial"] == "E1234567890"
+        assert r["percentual"] == 40
+        # ficou gravado no cadastro
+        assert [i for i in database.listar_impressoras() if i["nome"] == "RicohSerie"][0]["serial"] == "E1234567890"
+    finally:
+        ag.close()

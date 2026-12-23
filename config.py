@@ -51,6 +51,7 @@ OID_BROTHER_TONER_STS = "1.3.6.1.4.1.2435.2.3.9.4.2.1.5.5.8.0"
 OID_BROTHER_TONER_ALT = "1.3.6.1.4.1.2435.2.4.3.1.3.0"
 
 # OIDs Ricoh SP
+OID_RICOH_SERIAL      = "1.3.6.1.4.1.367.3.2.1.2.1.4.0"      # nº de série no ramo proprietário (o padrão 43.5.1.1.17 vem vazio)
 OID_RICOH_TONER_CURR  = "1.3.6.1.4.1.367.3.2.1.2.24.1.1.5.1"
 OID_RICOH_TONER_MAX   = "1.3.6.1.4.1.367.3.2.1.2.24.1.1.6.1"
 OID_RICOH_TONER_CURR2 = "1.3.6.1.4.1.367.3.2.1.2.19.1.1.5.1"
