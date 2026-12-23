@@ -12,7 +12,6 @@
   background:var(--bgcard);border:1px solid var(--border);border-radius:var(--radius-lg);
   padding:1.2rem;position:relative;overflow:hidden;
   transition:background .15s,border-color .15s,box-shadow .15s;
-  box-shadow: 0 0 2px rgba(255, 255, 255, 0.5);
 }
 .card:hover{background:var(--card-hover);border-color:var(--border2);box-shadow:var(--shadow);}
 .card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
