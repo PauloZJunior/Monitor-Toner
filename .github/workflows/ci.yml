@@ -47,7 +47,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Ruff (erros prováveis: imports e variáveis sem uso, nomes indefinidos)
+      - name: "Ruff - erros prováveis (imports sem uso, nomes indefinidos)"
         run: |
           pip install ruff
           ruff check --select F,E9 --exclude tests .
