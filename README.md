@@ -20,9 +20,11 @@ Feito para ambientes com múltiplas impressoras de fabricantes diferentes (Samsu
 - **Impressoras de etiqueta**: monitoradas só por conectividade (TCP nas portas comuns de impressão, com fallback ICMP/SNMP), já que normalmente não expõem nível de suprimento.
 - **Histórico e previsão**: guarda leituras no SQLite e estima em quantos dias o toner deve acabar, por regressão linear simples sobre as últimas leituras.
 - **Notificações**: e-mail (SMTP/TLS) e webhook (Microsoft Teams, Slack ou genérico), com controle de nível de alerta e intervalo mínimo entre avisos (evita spam).
-- **Exportação CSV** do status atual de todas as impressoras.
+- **Filtros** por status, empresa, **modelo** (com a quantidade de cada um), tipo e busca. Ficam na URL (`?empresa=Acme&modelo=...&q=...`): dá para mandar um link já filtrado ou abrir a TV numa empresa. Com filtro ligado aparecem "Mostrando 12 de 41" e o botão **Limpar filtros**.
+- **Exportação CSV** do status atual; com filtros ligados, o botão Exportar leva só as impressoras que estão na tela (`/api/exportar/csv?ids=1,2,3`).
+- **Formulários protegidos**: clicar fora das janelas de cadastro, usuários e alertas não as fecha, e fechar com campos alterados e não salvos pergunta antes de descartar.
 - **"Despertar" impressoras** — tenta reativar equipamentos em modo de economia de energia.
-- **Autenticação simples por senha** (bcrypt) para operações de gerenciamento (cadastrar/editar/excluir impressoras e mexer nas notificações). A visualização do painel é sempre pública.
+- **Usuários e permissões** (bcrypt): visualizador (só vê), editor (cadastra/edita/exclui impressoras) e admin (alertas, webhooks e usuários). O painel exige login.
 - **Tema claro/escuro**, com preferência salva no navegador.
 - Interface totalmente responsiva, sem frameworks de frontend (HTML + CSS + JS puro).
 

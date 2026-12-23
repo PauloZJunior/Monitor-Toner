@@ -8,18 +8,67 @@ export const PREFS_KEY = 'prefsPainel';
 export function salvarPrefs() {
   try {
     localStorage.setItem(PREFS_KEY, JSON.stringify({
-      status: estado.filtroStatus, empresa: estado.filtroEmpresa, tipo: estado.filtroTipo, ordem: estado.ordenacao,
+      status: estado.filtroStatus, empresa: estado.filtroEmpresa, tipo: estado.filtroTipo,
+      modelo: estado.filtroModelo, ordem: estado.ordenacao,
     }));
   } catch (_) {}
 }
 
-// Lê o que foi escolhido da última vez e ajusta os controles da tela.
+// ── Filtros na URL ─────────────────────────────────────────
+// O endereço da página guarda os filtros (?empresa=Acme&modelo=...&q=...), então dá para mandar
+// um link já filtrado ou abrir a TV direto numa empresa. Se a URL traz algum filtro, ela vale
+// sozinha; senão valem as preferências salvas na última visita. Parâmetros que não são nossos
+// (como tv=1) ficam como estão.
+const CHAVES_URL = ['status', 'empresa', 'tipo', 'modelo', 'ordem', 'q'];
+
+export function lerFiltrosDaUrl(search) {
+  const u = new URLSearchParams(search || '');
+  if (!CHAVES_URL.some(k => u.has(k))) return null;
+  return { status: u.get('status') || 'todos', empresa: u.get('empresa') || null, tipo: u.get('tipo') || null,
+           modelo: u.get('modelo') || null, ordem: u.get('ordem') || 'padrao', q: u.get('q') || '' };
+}
+
+// Devolve a query string (com "?" ou vazia) com os filtros atuais; o que está no padrão não aparece.
+export function montarQuery(search, f) {
+  const u = new URLSearchParams(search || '');
+  CHAVES_URL.forEach(k => u.delete(k));
+  if (f.status && f.status !== 'todos') u.set('status', f.status);
+  if (f.empresa) u.set('empresa', f.empresa);
+  if (f.tipo)    u.set('tipo', f.tipo);
+  if (f.modelo)  u.set('modelo', f.modelo);
+  if (f.ordem && f.ordem !== 'padrao') u.set('ordem', f.ordem);
+  if (f.q) u.set('q', f.q);
+  const s = u.toString();
+  return s ? '?' + s : '';
+}
+
+export function atualizarUrl() {
+  if (typeof history === 'undefined' || !history.replaceState) return;
+  const campo = document.getElementById('searchBox');
+  const nova = montarQuery(location.search, {
+    status: estado.filtroStatus, empresa: estado.filtroEmpresa, tipo: estado.filtroTipo,
+    modelo: estado.filtroModelo, ordem: estado.ordenacao, q: campo ? campo.value.trim() : '',
+  });
+  if (nova !== (location.search || '')) {
+    try { history.replaceState(null, '', location.pathname + nova + (location.hash || '')); } catch (_) {}
+  }
+}
+
+// Lê o que veio na URL ou, se nada, o que foi escolhido da última vez, e ajusta os controles da tela.
 export function carregarPrefs() {
   let p = {};
-  try { p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {}; } catch (_) {}
+  const daUrl = lerFiltrosDaUrl(location.search);
+  if (daUrl) {
+    p = daUrl;
+    const busca = document.getElementById('searchBox');
+    if (busca) busca.value = daUrl.q;
+  } else {
+    try { p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {}; } catch (_) {}
+  }
   estado.filtroStatus  = p.status  || 'todos';
   estado.filtroEmpresa = p.empresa || null;
   estado.filtroTipo    = p.tipo    || null;
+  estado.filtroModelo  = p.modelo  || null;
   estado.ordenacao     = p.ordem   || 'padrao';
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
   set('selStatus', estado.filtroStatus);
@@ -31,6 +80,19 @@ export function carregarPrefs() {
 export function filtrarStatus(v)  { estado.filtroStatus  = v;         salvarPrefs(); renderizar(); }
 export function filtrarEmpresa(v) { estado.filtroEmpresa = v || null; salvarPrefs(); renderizar(); }
 export function filtrarTipo(v)    { estado.filtroTipo    = v || null; salvarPrefs(); renderizar(); }
+export function limparFiltros() {
+  Object.assign(estado, { filtroStatus: 'todos', filtroEmpresa: null, filtroTipo: null, filtroModelo: null });
+  const busca = document.getElementById('searchBox');
+  if (busca) busca.value = '';
+  ['selStatus', 'selEmpresa', 'selTipo', 'selModelo'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = id === 'selStatus' ? 'todos' : '';
+  });
+  salvarPrefs();
+  renderizar();
+}
+
+export function filtrarModelo(v)  { estado.filtroModelo  = v || null; salvarPrefs(); renderizar(); }
 export function ordenarPor(v)     { estado.ordenacao     = v || 'padrao'; salvarPrefs(); renderizar(); }
 
 export function popularEmpresas(dados) {
@@ -40,6 +102,48 @@ export function popularEmpresas(dados) {
   const sel = document.getElementById('selEmpresa');
   sel.innerHTML = '<option value="">Todas</option>' +
     empresas.map(e => `<option value="${esc(e)}" ${estado.filtroEmpresa===e?'selected':''}>${esc(e)}</option>`).join('');
+}
+
+// Valor especial do filtro de modelo para impressoras em que o modelo ainda não foi descoberto.
+export const SEM_MODELO = '__sem_modelo__';
+
+// Lista os modelos que existem de verdade no parque, com a quantidade de cada um
+// (ex.: "Samsung M4070FR (12)"), para filtrar por "só as Samsung 4070" ou "só as Ricoh".
+export function popularModelos(dados) {
+  const cont = new Map();
+  let semModelo = 0;
+  for (const d of dados) {
+    const m = (d.modelo || '').trim();
+    if (m) cont.set(m, (cont.get(m) || 0) + 1); else semModelo++;
+  }
+  const modelos = [...cont.keys()].sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base', numeric: true }));
+  // modelo salvo que não existe mais (impressora trocada) não pode deixar o painel vazio sem explicação
+  const existe = estado.filtroModelo === SEM_MODELO ? semModelo > 0 : cont.has(estado.filtroModelo);
+  if (estado.filtroModelo && !existe) { estado.filtroModelo = null; salvarPrefs(); }
+  const opcao = (valor, rotulo) =>
+    `<option value="${esc(valor)}" ${estado.filtroModelo === valor ? 'selected' : ''}>${esc(rotulo)}</option>`;
+  const sel = document.getElementById('selModelo');
+  sel.innerHTML = '<option value="">Todos</option>' +
+    modelos.map(m => opcao(m, `${m} (${cont.get(m)})`)).join('') +
+    (semModelo ? opcao(SEM_MODELO, `Sem modelo (${semModelo})`) : '');
+}
+
+// Mostra "Mostrando 12 de 41", o botão de limpar e ajusta o link de exportar para levar só o que está na tela.
+export function atualizarIndicadoresFiltro(visiveis, busca) {
+  const total = estado.todosOsDados.length;
+  const ativo = estado.filtroStatus !== 'todos' || !!(estado.filtroEmpresa || estado.filtroTipo || estado.filtroModelo || busca);
+  const contador = document.getElementById('contadorFiltro');
+  const limpar = document.getElementById('btnLimparFiltros');
+  const exportar = document.getElementById('btnExportar');
+  if (contador) {
+    contador.textContent = `Mostrando ${visiveis.length} de ${total}`;
+    contador.classList.toggle('hidden', !ativo);
+  }
+  if (limpar) limpar.classList.toggle('hidden', !ativo);
+  if (exportar) {
+    exportar.setAttribute('href', ativo ? `/api/exportar/csv?ids=${visiveis.map(d => Number(d.id)).join(',')}` : '/api/exportar/csv');
+    exportar.setAttribute('title', ativo ? `Exportar CSV (só as ${visiveis.length} filtradas)` : 'Exportar CSV');
+  }
 }
 
 // ── Ordenação ──────────────────────────────────────────────

@@ -13,6 +13,10 @@
   <div class="sel-wrap"><select class="sel" id="selEmpresa">
     <option value="">Todas</option>
   </select></div>
+  <label class="toolbar-lbl" for="selModelo">Modelo:</label>
+  <div class="sel-wrap"><select class="sel" id="selModelo">
+    <option value="">Todos</option>
+  </select></div>
   <label class="toolbar-lbl" for="selTipo">Tipo:</label>
   <div class="sel-wrap"><select class="sel" id="selTipo">
     <option value="">Todos</option>
@@ -29,5 +33,7 @@
     <option value="setor">Setor (A–Z)</option>
     <option value="empresa">Empresa (A–Z)</option>
   </select></div>
+  <span class="filtro-contador hidden" id="contadorFiltro" aria-live="polite"></span>
+  <button type="button" class="btn btn-ghost btn-limpar-filtros hidden" id="btnLimparFiltros">✕ Limpar filtros</button>
   <input type="text" class="search-box" id="searchBox" placeholder="🔍  Buscar..." aria-label="Buscar impressora">
 </div>

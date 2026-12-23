@@ -4,6 +4,7 @@
 
 import { carregarDados } from './api.js';
 import { exigirAuth } from './auth.js';
+import { confirmarDescarte, marcarLimpo, temAlteracoes } from './descarte.js';
 import { esc, estado } from './state.js';
 
 export function abrirGerenciador() {
@@ -16,10 +17,6 @@ export function abrirGerenciador() {
 export function fecharModal() {
   document.getElementById('modalBackdrop').classList.add('hidden');
   esconderAlerta();
-}
-
-export function fecharSeClicouFora(e) {
-  if (e.target === document.getElementById('modalBackdrop')) fecharModal();
 }
 
 export function mudarTab(tab) {
@@ -100,6 +97,7 @@ export function limparForm() {
     '<path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/>' +
     '<polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Salvar';
   document.getElementById('modalTitle').textContent = 'Gerenciar Impressoras';
+  marcarLimpo('impressora', 'tab-form');
 }
 
 function _atualizarHintsTipo(tipo) {
@@ -132,6 +130,7 @@ export async function editarImpressora(id) {
     document.getElementById('fTipo').value       = imp.tipo || 'toner';
     _atualizarHintsTipo(imp.tipo || 'toner');
     document.getElementById('modalTitle').textContent = `✏️ Editando: ${imp.nome}`;
+    marcarLimpo('impressora', 'tab-form');
     estado.tabAtual = 'form';
     document.querySelectorAll('.modal-tab').forEach((t, i) => t.classList.toggle('active', i===1));
     document.getElementById('tab-lista').classList.remove('active');
@@ -140,6 +139,30 @@ export async function editarImpressora(id) {
   } catch(e) {
     mostrarAlerta('danger', `Erro ao carregar: ${e.message}`);
   }
+}
+
+// Versões usadas pelos botões: perguntam antes de descartar o que foi digitado no formulário.
+function _formSujo() { return estado.tabAtual === 'form' && temAlteracoes('impressora', 'tab-form'); }
+
+export function tentarMudarTab(tab) {
+  if (tab === 'lista' && _formSujo()) {
+    if (!confirmarDescarte('impressora', 'tab-form')) return;
+    limparForm();
+  }
+  mudarTab(tab);
+}
+
+export function tentarCancelarForm() {
+  if (_formSujo() && !confirmarDescarte('impressora', 'tab-form')) return;
+  cancelarForm();
+}
+
+export function tentarFecharModal() {
+  if (_formSujo()) {
+    if (!confirmarDescarte('impressora', 'tab-form')) return;
+    limparForm();
+  }
+  fecharModal();
 }
 
 export function cancelarForm() {

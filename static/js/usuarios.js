@@ -1,6 +1,7 @@
 // usuarios.js — Tela de usuários e permissões (administrador) e troca de senha
 
 import { PAPEL_ROTULO, definirUsuario, exigirAuth } from './auth.js';
+import { confirmarDescarte, marcarLimpo } from './descarte.js';
 import { esc, estado } from './state.js';
 
 let _senhaAlvo = null;          // null = a minha senha; { id, nome } = redefinir a de outro usuário
@@ -35,11 +36,21 @@ export function abrirUsuarios() {
   if (!estado._usuario || !estado._usuario.permissoes.gerenciar_usuarios) return;
   document.getElementById('usuariosBackdrop').classList.remove('hidden');
   document.getElementById('usuariosAlert').classList.add('hidden');
+  marcarLimpo('usuario', 'usuarioNovoForm');
   carregarUsuarios();
 }
 
 export function fecharUsuarios() {
   document.getElementById('usuariosBackdrop').classList.add('hidden');
+}
+
+const CAMPOS_NOVO_USUARIO = ['uUsuario', 'uNome', 'uSenha'];
+
+// ×, Esc: se começou a preencher um usuário novo, pergunta antes de descartar.
+export function tentarFecharUsuarios() {
+  if (!confirmarDescarte('usuario', 'usuarioNovoForm')) return;
+  CAMPOS_NOVO_USUARIO.forEach(id => { document.getElementById(id).value = ''; });
+  fecharUsuarios();
 }
 
 export async function carregarUsuarios() {
@@ -87,7 +98,8 @@ export async function criarUsuario() {
   if (!corpo.usuario || !corpo.senha) { alertaUsuarios('danger', 'Informe o usuário e a senha inicial'); return; }
   const r = await chamarUsuarios('/usuarios', 'POST', corpo);
   if (!r.ok) { alertaUsuarios('danger', r.data.erro || 'Não foi possível criar o usuário'); return; }
-  ['uUsuario', 'uNome', 'uSenha'].forEach(id => { document.getElementById(id).value = ''; });
+  CAMPOS_NOVO_USUARIO.forEach(id => { document.getElementById(id).value = ''; });
+  marcarLimpo('usuario', 'usuarioNovoForm');
   alertaUsuarios('success', `Usuário "${corpo.usuario}" criado`);
   carregarUsuarios();
 }

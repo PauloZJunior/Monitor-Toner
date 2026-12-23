@@ -59,7 +59,7 @@ _MODELO = textwrap.dedent("""
 """)
 
 ARQUIVOS = ["state.js", "theme.js", "sparkline.js", "filters.js", "render.js", "api.js", "auth.js", "wake.js",
-            "crud.js", "historico.js", "notificacao.js", "usuarios.js", "painel.js", "events.js"]
+            "descarte.js", "crud.js", "historico.js", "notificacao.js", "usuarios.js", "painel.js", "events.js"]
 
 
 def rodar(corpo, dados=None):
