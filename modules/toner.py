@@ -154,7 +154,14 @@ def ler_toner_ricoh(ip, community):
     OID principal retorna percentual direto (confirmado no SP 3710SF).
     Retorna (pct, nota) ou (None, None).
     """
-    # Os 4 OIDs (curr/max dos dois ramos) vão num único pacote.
+    # 1) O nível (OID principal) sozinho, num pacote só dele. Na SP 3710SF a leitura em lote com
+    #    OIDs que a impressora não tem (max do ramo 24, ramo 19 inteiro) pode voltar vazia, mesmo
+    #    com o nível existindo; sozinho ele responde sempre (medido na impressora real).
+    val = _int(snmp_get_many(ip, community, [OID_RICOH_TONER_CURR], timeout=T)[OID_RICOH_TONER_CURR])
+    if val is not None and 0 <= val <= 100:
+        return val, None
+
+    # 2) Demais OIDs (curr/max dos dois ramos) num único pacote.
     v = snmp_get_many(
         ip, community,
         [OID_RICOH_TONER_CURR, OID_RICOH_TONER_MAX,
