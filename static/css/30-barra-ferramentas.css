@@ -27,3 +27,8 @@
 .search-box:focus{border-color:var(--accent);}
 .search-box::placeholder{color:var(--text3);}
 
+
+/* Contador "Mostrando X de Y" e botão de limpar: só aparecem com algum filtro ligado */
+.filtro-contador{font-size:.78rem;color:var(--text2);white-space:nowrap;}
+.btn-limpar-filtros{font-size:.76rem;padding:.3rem .65rem;}
+.filtro-contador.hidden,.btn-limpar-filtros.hidden{display:none;}

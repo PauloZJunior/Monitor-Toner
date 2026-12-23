@@ -36,7 +36,8 @@ def servidor(tmp_path_factory):
     database.init_db()
     database.criar_usuario("admin", "hash:admin123", "admin", "Administrador")
     database.criar_impressora({"nome": "Impressora Teste", "ip": "127.0.0.1", "tipo": "etiqueta"})
-    hid = database.criar_impressora({"nome": "Toner Historico", "ip": "10.255.255.254", "tipo": "toner", "empresa": "Acme"})
+    hid = database.criar_impressora({"nome": "Toner Historico", "ip": "10.255.255.254", "tipo": "toner", "empresa": "Acme",
+                                     "modelo": "Samsung M4070FR"})
     for pct in (90, 80, 70, 60, 50):                      # histórico para o gráfico e o sparkline
         database.salvar_historico(hid, pct, "ok", 12)
     srv = make_server("127.0.0.1", 0, app_mod.app, threaded=True)
@@ -210,6 +211,24 @@ def test_demais_telas_do_painel(pagina):
     assert pg.input_value("#selStatus") == "offline"
     pg.select_option("#selStatus", "todos")
 
+    # filtro por modelo
+    expect(pg.locator("#selModelo option", has_text="Samsung M4070FR (1)")).to_have_count(1)
+    pg.select_option("#selModelo", "Samsung M4070FR")
+    expect(pg.locator("#grid")).to_contain_text("Toner Historico")
+    expect(pg.locator("#grid")).not_to_contain_text("Impressora Teste")
+    pg.select_option("#selModelo", "")
+
+    # janelas com formulário não fecham ao clicar no fundo
+    for abrir, fundo in (("#btnGerenciar", "#modalBackdrop"), ("#btnUsuarios", "#usuariosBackdrop"),
+                         ("#btnNotificacoes", "#notifModalBackdrop")):
+        pg.click(abrir)
+        pg.wait_for_selector(fundo + ":not(.hidden)")
+        pg.mouse.click(5, 5)                       # canto da tela = em cima do fundo escurecido
+        assert visivel(pg, fundo), fundo
+        pg.click({"#modalBackdrop": "#btnFecharModal", "#usuariosBackdrop": "#btnFecharUsuarios",
+                  "#notifModalBackdrop": "#btnFecharNotificacoes"}[fundo])
+        assert not visivel(pg, fundo)
+
     # histórico com gráfico (clica no sparkline do cartão)
     pg.locator("canvas.sparkline").first.click()
     pg.wait_for_selector("#histModalBackdrop:not(.hidden)")
@@ -245,4 +264,71 @@ def test_demais_telas_do_painel(pagina):
     pg.click("#btnTV")
     pg.wait_for_selector("body.modo-tv", state="detached")
 
+    assert erros_de_rede_esperados(pg.erros) == [], pg.erros
+
+
+def test_filtros_na_url_contador_limpar_e_aviso_de_alteracoes(pagina):
+    pg = pagina
+    entrar(pg, "admin", "admin123")
+    pg.wait_for_selector("text=Toner Historico")
+
+    # contador e botão só aparecem com filtro; a URL acompanha os filtros
+    assert not visivel(pg, "#contadorFiltro") and not visivel(pg, "#btnLimparFiltros")
+    pg.select_option("#selModelo", "Samsung M4070FR")
+    expect(pg.locator("#contadorFiltro")).to_have_text("Mostrando 1 de 2")
+    assert "modelo=Samsung+M4070FR" in pg.url
+    assert pg.get_attribute("#btnExportar", "href").startswith("/api/exportar/csv?ids=")
+
+    # abrir o link filtrado em outra aba já vem filtrado (e a URL vale mais que as preferências salvas)
+    outra = pg.context.new_page()
+    outra.goto(pg.url)
+    outra.wait_for_selector("text=Toner Historico")
+    expect(outra.locator("#contadorFiltro")).to_have_text("Mostrando 1 de 2")
+    assert outra.input_value("#selModelo") == "Samsung M4070FR"
+    outra.close()
+
+    pg.click("#btnLimparFiltros")
+    expect(pg.locator("#grid")).to_contain_text("Impressora Teste")
+    assert not visivel(pg, "#btnLimparFiltros") and "modelo=" not in pg.url
+    assert pg.get_attribute("#btnExportar", "href") == "/api/exportar/csv"
+
+    # aviso de alterações não salvas: cancelar mantém a janela; confirmar descarta
+    perguntas, aceitar = [], {"sim": False}
+    pg.on("dialog", lambda d: (perguntas.append(d.message), d.accept() if aceitar["sim"] else d.dismiss()))
+    pg.click("#btnGerenciar")
+    pg.click("#tabBtnForm")
+    pg.fill("#fNome", "Rascunho")
+    pg.click("#btnFecharModal")
+    assert len(perguntas) == 1 and visivel(pg, "#modalBackdrop") and pg.input_value("#fNome") == "Rascunho"
+    aceitar["sim"] = True
+    pg.click("#btnFecharModal")
+    assert not visivel(pg, "#modalBackdrop")
+    # reabrir: formulário limpo e fechar sem mexer em nada não pergunta
+    pg.click("#btnGerenciar")
+    pg.click("#tabBtnForm")
+    assert pg.input_value("#fNome") == ""
+    n_antes = len(perguntas)
+    pg.click("#btnFecharModal")
+    assert len(perguntas) == n_antes and not visivel(pg, "#modalBackdrop")
+    # usuários e alertas também avisam
+    pg.click("#btnUsuarios"); pg.wait_for_selector("#usuariosBackdrop:not(.hidden)")
+    pg.fill("#uUsuario", "rascunho")
+    aceitar["sim"] = False
+    pg.click("#btnFecharUsuarios")
+    assert visivel(pg, "#usuariosBackdrop") and pg.input_value("#uUsuario") == "rascunho"
+    aceitar["sim"] = True
+    pg.click("#btnFecharUsuarios")
+    assert not visivel(pg, "#usuariosBackdrop")
+    pg.click("#btnUsuarios"); pg.wait_for_selector("#usuariosBackdrop:not(.hidden)")
+    assert pg.input_value("#uUsuario") == ""
+    pg.click("#btnFecharUsuarios")
+
+    pg.click("#btnNotificacoes"); pg.wait_for_selector("#notifModalBackdrop:not(.hidden)")
+    pg.fill("#nSmtp", "smtp.exemplo.com")
+    aceitar["sim"] = False
+    pg.click("#btnCancelarNotificacoes")
+    assert visivel(pg, "#notifModalBackdrop")
+    aceitar["sim"] = True
+    pg.click("#btnCancelarNotificacoes")
+    assert not visivel(pg, "#notifModalBackdrop")
     assert erros_de_rede_esperados(pg.erros) == [], pg.erros

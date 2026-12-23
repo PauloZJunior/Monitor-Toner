@@ -120,6 +120,17 @@ def test_csv_tem_status_e_tempo(ambiente):
     assert linhas["Fora do ar"][6] == "offline" and linhas["Fora do ar"][7] == ""
 
 
+def test_csv_exporta_so_as_impressoras_pedidas(ambiente):
+    cli, *_ = ambiente
+    j = cli.get("/api/impressoras").get_json()
+    ids = {p["nome"]: p["id"] for p in j["impressoras"]}
+    nomes = lambda r: sorted(l.split(";")[0] for l in r.data.decode("utf-8-sig").strip().splitlines()[1:])   # noqa: E731
+    assert nomes(cli.get("/api/exportar/csv")) == ["Antiga v1", "Critica", "Fora do ar"]
+    assert nomes(cli.get(f"/api/exportar/csv?ids={ids['Critica']},{ids['Fora do ar']}")) == ["Critica", "Fora do ar"]
+    assert nomes(cli.get("/api/exportar/csv?ids=999,abc,,-1")) == []                  # lixo é ignorado, sem erro
+    assert nomes(cli.get("/api/exportar/csv?ids=")) == []
+
+
 def test_impressora_offline_conhecida_e_testada_rapido(ambiente):
     cli, *_ = ambiente
     cli.get("/api/impressoras")                 # 1ª: marca 127.0.0.3 como offline

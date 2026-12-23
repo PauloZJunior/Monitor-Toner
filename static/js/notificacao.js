@@ -1,6 +1,7 @@
 // notificacao.js — Modal de configuração de alertas/notificações
 
 import { exigirAuth } from './auth.js';
+import { confirmarDescarte, marcarLimpo } from './descarte.js';
 import { estado } from './state.js';
 
 export async function abrirNotificacoes() {
@@ -29,6 +30,7 @@ export async function abrirNotificacoes() {
     document.getElementById('nWebhookTipo').value    = cfg.webhook_tipo || 'generic';
     document.getElementById('nNivel').value          = cfg.nivel_alerta || 'critico';
     document.getElementById('nIntervalo').value      = cfg.intervalo_horas ?? '0';
+    marcarLimpo('alertas', 'notifModalBackdrop');
   } catch(e) {
     console.error('Erro ao carregar config notificações:', e);
   }
@@ -36,6 +38,12 @@ export async function abrirNotificacoes() {
 
 export function fecharNotificacoes() {
   document.getElementById('notifModalBackdrop').classList.add('hidden');
+}
+
+// ×, Cancelar: pergunta antes de descartar o que foi alterado e não salvo.
+export function tentarFecharNotificacoes() {
+  if (!confirmarDescarte('alertas', 'notifModalBackdrop')) return;
+  fecharNotificacoes();
 }
 
 // Chamada pelo HTML quando o toggle de e-mail muda
@@ -75,7 +83,10 @@ export async function salvarNotificacoes() {
   if (res.status === 401) { estado._isAutenticado = false; exigirAuth(salvarNotificacoes); return; }
   const data = await res.json();
   _mostrarAlertaNotif(res.ok ? 'success' : 'danger', data.mensagem || data.erro);
-  if (res.ok) setTimeout(() => document.getElementById('notifAlert').classList.add('hidden'), 3000);
+  if (res.ok) {
+    marcarLimpo('alertas', 'notifModalBackdrop');
+    setTimeout(() => document.getElementById('notifAlert').classList.add('hidden'), 3000);
+  }
 }
 
 export async function testarEmail() {

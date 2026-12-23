@@ -1,7 +1,7 @@
 // api.js — Chamadas fetch para o servidor
 
 import { definirUsuario, exigirAuth } from './auth.js';
-import { popularEmpresas } from './filters.js';
+import { popularEmpresas, popularModelos } from './filters.js';
 import { atualizarTituloAba } from './painel.js';
 import { renderizar } from './render.js';
 import { esc, estado } from './state.js';
@@ -31,6 +31,7 @@ export async function carregarDados(forcar = false) {
     document.getElementById('lastUpdate').textContent = data.atualizado_em;
     estado.ultimaCarga = Date.now();
     popularEmpresas(estado.todosOsDados);
+    popularModelos(estado.todosOsDados);
     renderizar();
     atualizarTituloAba(data.resumo);
     clearInterval(estado.countdownTimer);

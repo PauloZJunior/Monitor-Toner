@@ -1,6 +1,6 @@
 // render.js — Renderização de cards
 
-import { ordenarLista } from './filters.js';
+import { SEM_MODELO, atualizarIndicadoresFiltro, atualizarUrl, ordenarLista } from './filters.js';
 import { renderizarTV } from './painel.js';
 import { desenharSparklines } from './sparkline.js';
 import { STATUS_LABEL, esc, estado } from './state.js';
@@ -14,11 +14,16 @@ export function renderizar() {
                d.cor_status===estado.filtroStatus;
     const mE = !estado.filtroEmpresa || d.empresa===estado.filtroEmpresa;
     const mT = !estado.filtroTipo    || d.tipo===estado.filtroTipo;
+    const mM = !estado.filtroModelo  ||
+      (estado.filtroModelo === SEM_MODELO ? !(d.modelo || '').trim() : (d.modelo || '').trim() === estado.filtroModelo);
     const mB = !busca ||
       [d.nome,d.ip,d.setor,d.modelo,d.empresa,d.serial,d.mac,d.tipo]
         .some(v => (v||'').toLowerCase().includes(busca));
-    return mS && mE && mT && mB;
+    return mS && mE && mT && mM && mB;
   });
+
+  atualizarIndicadoresFiltro(dados, busca);
+  atualizarUrl();
 
   const grid = document.getElementById('grid');
   if (estado.modoTV) { renderizarTV(grid); return; }

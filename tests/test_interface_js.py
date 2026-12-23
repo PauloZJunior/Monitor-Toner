@@ -1,4 +1,5 @@
 """Lógica do front (ordenação, filtros salvos, título da aba, modo TV) rodando no Node, sem navegador."""
+import json
 import re
 
 import pytest
@@ -42,14 +43,14 @@ def test_ordenacao_padrao_mantem_ordem_e_nao_altera_a_lista_original():
 
 def test_preferencias_sao_salvas_e_restauradas():
     r = rodar("""(run,c)=>{
-        filtrarStatus('critico'); filtrarTipo('etiqueta'); filtrarEmpresa('Acme'); ordenarPor('toner_asc');
+        filtrarStatus('critico'); filtrarTipo('etiqueta'); filtrarEmpresa('Acme'); filtrarModelo('Samsung M4070FR'); ordenarPor('toner_asc');
         const salvo = JSON.parse(c.store.prefsPainel);
-        run("Object.assign(estado, {filtroStatus:'todos', filtroEmpresa:null, filtroTipo:null, ordenacao:'padrao'})");
+        run("Object.assign(estado, {filtroStatus:'todos', filtroEmpresa:null, filtroTipo:null, filtroModelo:null, ordenacao:'padrao'})");
         carregarPrefs();
-        return [salvo, run('[estado.filtroStatus,estado.filtroEmpresa,estado.filtroTipo,estado.ordenacao]'), c.els.selOrdem.value, c.els.selStatus.value]
+        return [salvo, run('[estado.filtroStatus,estado.filtroEmpresa,estado.filtroTipo,estado.ordenacao,estado.filtroModelo]'), c.els.selOrdem.value, c.els.selStatus.value]
     }""")
-    assert r[0] == {"status": "critico", "empresa": "Acme", "tipo": "etiqueta", "ordem": "toner_asc"}
-    assert r[1] == ["critico", "Acme", "etiqueta", "toner_asc"] and r[2:] == ["toner_asc", "critico"]
+    assert r[0] == {"status": "critico", "empresa": "Acme", "tipo": "etiqueta", "modelo": "Samsung M4070FR", "ordem": "toner_asc"}
+    assert r[1] == ["critico", "Acme", "etiqueta", "toner_asc", "Samsung M4070FR"] and r[2:] == ["toner_asc", "critico"]
 
 
 def test_empresa_salva_que_nao_existe_mais_e_descartada():
@@ -59,6 +60,46 @@ def test_empresa_salva_que_nao_existe_mais_e_descartada():
         return [run('estado.filtroEmpresa'), c.els.selEmpresa.innerHTML]
     }""")
     assert r[0] is None and "&lt;b&gt;" in r[1] and "<b>B" not in r[1]
+
+
+MODELOS = [{"modelo": "Samsung M4070FR"}, {"modelo": "Samsung M4070FR"}, {"modelo": "Samsung M4020ND"},
+           {"modelo": "RICOH SP 3710"}, {"modelo": "  "}, {}]
+
+
+def test_lista_de_modelos_tem_contagem_ordem_e_opcao_sem_modelo():
+    html = rodar("(run,c)=>{ popularModelos(%s); return c.els.selModelo.innerHTML }" % json.dumps(MODELOS))
+    rotulos = re.findall(r">([^<]+)</option>", html)
+    assert rotulos == ["Todos", "RICOH SP 3710 (1)", "Samsung M4020ND (1)", "Samsung M4070FR (2)", "Sem modelo (2)"]
+
+
+def test_modelo_salvo_que_nao_existe_mais_e_descartado_e_o_atual_fica_selecionado():
+    r = rodar("""(run,c)=>{
+        estado.filtroModelo = 'Modelo Extinto'; popularModelos(%s);
+        const a = [estado.filtroModelo];
+        estado.filtroModelo = 'Samsung M4020ND'; popularModelos(%s);
+        return [a[0], estado.filtroModelo, /value="Samsung M4020ND" selected/.test(c.els.selModelo.innerHTML)]
+    }""" % (json.dumps(MODELOS), json.dumps(MODELOS)))
+    assert r == [None, "Samsung M4020ND", True]
+
+
+def test_modelo_com_html_vai_escapado_no_seletor():
+    html = rodar("(run,c)=>{ popularModelos([{modelo:'<img src=x onerror=1>'}]); return c.els.selModelo.innerHTML }")
+    assert "<img" not in html and "&lt;img" in html
+
+
+def test_filtro_de_modelo_filtra_os_cartoes():
+    r = rodar("""(run,c)=>{
+        estado.todosOsDados = %s.map((d,i)=>({id:i+1, nome:'P'+i, ip:'10.0.0.'+i, ...d, status:'online', cor_status:'ok', percentual:50, tipo:'toner'}));
+        document.getElementById('searchBox').value = '';
+        const nomes = () => (document.getElementById('grid').innerHTML.match(/class="card-name">([^<]*)</g) || []).length;
+        const out = [];
+        estado.filtroModelo = null; renderizar(); out.push(nomes());
+        estado.filtroModelo = 'Samsung M4070FR'; renderizar(); out.push(nomes());
+        estado.filtroModelo = 'RICOH SP 3710'; renderizar(); out.push(nomes());
+        estado.filtroModelo = SEM_MODELO; renderizar(); out.push(nomes());
+        estado.filtroModelo = 'Nenhum'; renderizar(); out.push(nomes());
+        return out }""" % json.dumps(MODELOS))
+    assert r == [6, 2, 1, 2, 0]
 
 
 def test_prefs_corrompidas_nao_quebram():
@@ -125,3 +166,65 @@ def test_alternar_modo_tv_liga_e_desliga_a_classe():
         alternarModoTV(false); a.push(b.classList.contains('modo-tv'), run('estado.modoTV'));
         return a }""")
     assert r == [True, True, False, False]
+
+
+# ── filtros na URL, limpar filtros, contador e exportação ──────────────────────
+
+def test_url_com_filtros_e_lida_e_montada_sem_perder_outros_parametros():
+    r = rodar("""(run)=>[
+        lerFiltrosDaUrl(''), lerFiltrosDaUrl('?tv=1'),
+        lerFiltrosDaUrl('?empresa=Acme&modelo=Samsung%20M4070FR&q=sala&status=critico&ordem=nome'),
+        montarQuery('?tv=1', {status:'todos', empresa:null, tipo:null, modelo:null, ordem:'padrao', q:''}),
+        montarQuery('?tv=1&empresa=Velha', {status:'baixo', empresa:'A&B', tipo:null, modelo:'Samsung M4070FR', ordem:'nome', q:'sala 2'}),
+    ]""")
+    assert r[0] is None and r[1] is None
+    assert r[2] == {"status": "critico", "empresa": "Acme", "tipo": None, "modelo": "Samsung M4070FR", "ordem": "nome", "q": "sala"}
+    assert r[3] == "?tv=1"                                              # padrão = nada na URL; tv=1 preservado
+    assert r[4] == "?tv=1&status=baixo&empresa=A%26B&modelo=Samsung+M4070FR&ordem=nome&q=sala+2"
+
+
+def test_url_vale_sozinha_e_ignora_as_preferencias_salvas():
+    r = rodar("""(run,c)=>{
+        c.store.prefsPainel = JSON.stringify({status:'offline', empresa:'Velha', tipo:'etiqueta', modelo:'X', ordem:'nome'});
+        globalThis.location = {search:'?empresa=Acme&q=sala', pathname:'/'};
+        carregarPrefs();
+        const com = [estado.filtroStatus, estado.filtroEmpresa, estado.filtroTipo, estado.filtroModelo, estado.ordenacao,
+                     document.getElementById('searchBox').value];
+        globalThis.location = {search:'', pathname:'/'};
+        carregarPrefs();
+        return [com, [estado.filtroStatus, estado.filtroEmpresa, estado.ordenacao]] }""")
+    assert r[0] == ["todos", "Acme", None, None, "padrao", "sala"]      # nada da visita anterior misturado
+    assert r[1] == ["offline", "Velha", "nome"]                          # sem filtro na URL: valem as salvas
+
+
+def test_limpar_filtros_zera_tudo_menos_a_ordenacao_e_mostra_contador_e_link_de_exportar():
+    r = rodar("""(run,c)=>{
+        estado.todosOsDados = [{id:1,nome:'A',empresa:'X'},{id:2,nome:'B',empresa:'Y'},{id:3,nome:'C',empresa:'Y'}]
+            .map(d => ({...d, ip:'10.0.0.'+d.id, status:'online', cor_status:'ok', percentual:50, tipo:'toner'}));
+        const q = id => document.getElementById(id);
+        q('searchBox').value = '';
+        const out = [];
+        renderizar();
+        out.push([q('contadorFiltro').classList.contains('hidden'), q('btnLimparFiltros').classList.contains('hidden'), q('btnExportar').attrs.href]);
+        filtrarEmpresa('Y'); estado.ordenacao = 'nome';
+        out.push([q('contadorFiltro').textContent, q('contadorFiltro').classList.contains('hidden'), q('btnExportar').attrs.href]);
+        limparFiltros();
+        out.push([estado.filtroEmpresa, estado.ordenacao, q('contadorFiltro').classList.contains('hidden'), q('btnExportar').attrs.href]);
+        return out }""")
+    assert r[0] == [True, True, "/api/exportar/csv"]                     # sem filtro: nada de contador, exporta tudo
+    assert r[1] == ["Mostrando 2 de 3", False, "/api/exportar/csv?ids=2,3"]
+    assert r[2] == [None, "nome", True, "/api/exportar/csv"]
+
+
+def test_descarte_so_pergunta_se_algo_mudou():
+    r = rodar("""(run,c)=>{
+        const campo = {type:'text', value:'a'};
+        c.els.form = {querySelectorAll: () => [campo]};
+        const perguntas = []; globalThis.window = {confirm: m => { perguntas.push(m); return false }};
+        marcarLimpo('t', 'form');
+        const igual = confirmarDescarte('t', 'form');
+        campo.value = 'b';
+        const mudou = confirmarDescarte('t', 'form');
+        marcarLimpo('t', 'form');
+        return [igual, mudou, perguntas.length, temAlteracoes('nunca-marcado', 'form')] }""")
+    assert r == [True, False, 1, False]

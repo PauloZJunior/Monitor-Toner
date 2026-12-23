@@ -123,6 +123,12 @@ def exportar_csv():
         key=lambda x: (x.get("empresa",""), x.get("setor",""), x.get("nome","")),
     )
 
+    # ?ids=1,2,3 -> só essas impressoras (o painel manda as que estão na tela com os filtros)
+    ids = request.args.get("ids")
+    if ids is not None:
+        permitidos = {int(x) for x in ids.split(",")[:5000] if x.strip().isdigit()}
+        dados = [d for d in dados if d.get("id") in permitidos]
+
     output = io.StringIO()
     writer = csv.writer(output, delimiter=";")
     writer.writerow(["Nome","IP","Modelo","Tipo","Setor","Empresa",

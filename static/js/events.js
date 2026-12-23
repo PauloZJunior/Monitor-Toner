@@ -11,13 +11,13 @@
 
 import { carregarDados } from './api.js';
 import { confirmarSenha, fazerLogout, toggleSenha } from './auth.js';
-import { abrirGerenciador, cancelarForm, confirmarExclusao, editarImpressora, fecharConfirm, fecharModal, fecharSeClicouFora, mudarTab, salvarImpressora } from './crud.js';
-import { filtrarEmpresa, filtrarStatus, filtrarTipo, ordenarPor } from './filters.js';
+import { abrirGerenciador, confirmarExclusao, editarImpressora, fecharConfirm, salvarImpressora, tentarCancelarForm, tentarFecharModal, tentarMudarTab } from './crud.js';
+import { filtrarEmpresa, filtrarModelo, filtrarStatus, filtrarTipo, limparFiltros, ordenarPor } from './filters.js';
 import { abrirHistorico, fecharHistorico, mudarDias } from './historico.js';
-import { abrirNotificacoes, fecharNotificacoes, salvarNotificacoes, testarEmail, testarWebhook, toggleEmailFields } from './notificacao.js';
+import { abrirNotificacoes, salvarNotificacoes, tentarFecharNotificacoes, testarEmail, testarWebhook, toggleEmailFields } from './notificacao.js';
 import { alternarModoTV } from './painel.js';
 import { alternarTema } from './theme.js';
-import { abrirTrocaSenha, abrirUsuarios, alternarBloqueioUsuario, criarUsuario, excluirUsuario, fecharTrocaSenha, fecharUsuarios, mudarPapelUsuario, salvarSenha } from './usuarios.js';
+import { abrirTrocaSenha, abrirUsuarios, alternarBloqueioUsuario, criarUsuario, excluirUsuario, fecharTrocaSenha, mudarPapelUsuario, salvarSenha, tentarFecharUsuarios } from './usuarios.js';
 import { despertarTodas } from './wake.js';
 
 document.addEventListener('DOMContentLoaded', function () {
@@ -58,6 +58,14 @@ document.addEventListener('DOMContentLoaded', function () {
     filtrarEmpresa(this.value || null);
   });
 
+  const btnLimparFiltros = document.getElementById('btnLimparFiltros');
+  if (btnLimparFiltros) btnLimparFiltros.addEventListener('click', limparFiltros);
+
+  const selModelo = document.getElementById('selModelo');
+  if (selModelo) selModelo.addEventListener('change', function () {
+    filtrarModelo(this.value || null);
+  });
+
   const selTipo = document.getElementById('selTipo');
   if (selTipo) selTipo.addEventListener('change', function () {
     filtrarTipo(this.value || null);
@@ -84,21 +92,21 @@ document.addEventListener('DOMContentLoaded', function () {
      MODAL GERENCIADOR
   ══════════════════════════════════════════ */
 
-  const modalBackdrop = document.getElementById('modalBackdrop');
-  if (modalBackdrop) modalBackdrop.addEventListener('click', fecharSeClicouFora);
+  // Janelas com formulário (gerenciar, usuários, alertas) NÃO fecham ao clicar no fundo: um clique
+  // sem querer não pode jogar fora o que foi digitado. Fecham pelo ×, por "Cancelar" ou ao salvar.
 
   const btnFecharModal = document.getElementById('btnFecharModal');
-  if (btnFecharModal) btnFecharModal.addEventListener('click', fecharModal);
+  if (btnFecharModal) btnFecharModal.addEventListener('click', tentarFecharModal);
 
   // Tabs do modal — usa data-tab para identificar qual aba abrir
   document.querySelectorAll('.modal-tab[data-tab]').forEach(function (btn) {
     btn.addEventListener('click', function () {
-      mudarTab(this.dataset.tab);
+      tentarMudarTab(this.dataset.tab);
     });
   });
 
   const btnCancelarForm = document.getElementById('btnCancelarForm');
-  if (btnCancelarForm) btnCancelarForm.addEventListener('click', cancelarForm);
+  if (btnCancelarForm) btnCancelarForm.addEventListener('click', tentarCancelarForm);
 
   const btnSalvar = document.getElementById('btnSalvar');
   if (btnSalvar) btnSalvar.addEventListener('click', salvarImpressora);
@@ -128,16 +136,15 @@ document.addEventListener('DOMContentLoaded', function () {
 
   const on = (id, evento, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(evento, fn); };
   on('btnUsuarios', 'click', abrirUsuarios);
-  on('btnFecharUsuarios', 'click', fecharUsuarios);
+  on('btnFecharUsuarios', 'click', tentarFecharUsuarios);
   on('btnMinhaSenha', 'click', () => abrirTrocaSenha(null));
   on('btnFecharSenha', 'click', fecharTrocaSenha);
   on('senhaForm', 'submit', function (e) { e.preventDefault(); salvarSenha(); });
   on('usuarioNovoForm', 'submit', function (e) { e.preventDefault(); criarUsuario(); });
-  on('usuariosBackdrop', 'click', function (e) { if (e.target === this) fecharUsuarios(); });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
     if (!document.getElementById('senhaModal').classList.contains('hidden')) fecharTrocaSenha();
-    else fecharUsuarios();          // a tela de login não fecha: sem login não há painel
+    else tentarFecharUsuarios();    // a tela de login não fecha: sem login não há painel
   });
 
   /* ══════════════════════════════════════════
@@ -163,16 +170,11 @@ document.addEventListener('DOMContentLoaded', function () {
      MODAL NOTIFICAÇÕES
   ══════════════════════════════════════════ */
 
-  const notifModalBackdrop = document.getElementById('notifModalBackdrop');
-  if (notifModalBackdrop) notifModalBackdrop.addEventListener('click', function (e) {
-    if (e.target === this) fecharNotificacoes();
-  });
-
   const btnFecharNotificacoes = document.getElementById('btnFecharNotificacoes');
-  if (btnFecharNotificacoes) btnFecharNotificacoes.addEventListener('click', fecharNotificacoes);
+  if (btnFecharNotificacoes) btnFecharNotificacoes.addEventListener('click', tentarFecharNotificacoes);
 
   const btnCancelarNotificacoes = document.getElementById('btnCancelarNotificacoes');
-  if (btnCancelarNotificacoes) btnCancelarNotificacoes.addEventListener('click', fecharNotificacoes);
+  if (btnCancelarNotificacoes) btnCancelarNotificacoes.addEventListener('click', tentarFecharNotificacoes);
 
   const nEmailAtivo = document.getElementById('nEmailAtivo');
   if (nEmailAtivo) nEmailAtivo.addEventListener('change', toggleEmailFields);
