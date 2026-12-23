@@ -15,8 +15,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 
 from config import (OID_SYS_NAME, OID_SYS_DESCR, OID_SERIAL, OID_MAC, OID_MAC_ALT,
-                    OID_HR_DEVICE_DESCR, OID_PRT_NAME, SNMP_MAX_WORKERS)
-from snmp_raw import snmp_get_many
+                    OID_HR_DEVICE_DESCR, OID_PRT_NAME, OID_RICOH_SERIAL, SNMP_MAX_WORKERS)
+from snmp_raw import snmp_get_many, snmp_get
 from modules.toner import (
     detectar_fabricante, cor_por_pct,
     ler_toner_padrao, ler_toner_brother,
@@ -138,6 +138,37 @@ def _descobrir_etiqueta(impressora, resultado):
     v = snmp_get_many(resultado["ip"], impressora.get("community") or "public", oids,
                       timeout=TIMEOUT_OFFLINE, retries=0)
     _aplicar_descobertas(resultado, v, falta)
+
+
+_ricoh_ts: dict = {}          # id → última tentativa do nº de série Ricoh / último aviso de toner
+_ricoh_lock = threading.Lock()
+
+
+def _passou_intervalo(chave, segundos=3600):
+    """True no máximo uma vez por `segundos` para cada chave (evita repetir consulta/aviso a cada varredura)."""
+    agora = time.time()
+    with _ricoh_lock:
+        if agora - _ricoh_ts.get(chave, 0) < segundos:
+            return False
+        _ricoh_ts[chave] = agora
+        return True
+
+
+def _serial_ricoh(resultado, community, falta):
+    """
+    Ricoh não preenche o nº de série padrão (43.5.1.1.17): ele fica no ramo proprietário
+    367.3.2.1.2.1.4.0. Só tenta se ainda falta o serial e a impressora é Ricoh; no máximo 1x/hora.
+    """
+    if not falta.get("serial") or resultado.get("serial"):
+        return
+    if detectar_fabricante(resultado.get("modelo")) != "ricoh":
+        return
+    if not _passou_intervalo(("serial", resultado["id"])):
+        return
+    s = _serial_valido(snmp_get(resultado["ip"], community, OID_RICOH_SERIAL, timeout=TIMEOUT_PROBE, retries=0))
+    if s:
+        resultado["serial"] = s
+        resultado.setdefault("descobertos", {})["serial"] = s
 
 
 def _aplicar_descobertas(resultado, v, falta):
@@ -294,6 +325,7 @@ def consultar_impressora(impressora):
         resultado["status"] = "online"
 
         _aplicar_descobertas(resultado, v, falta)
+        _serial_ricoh(resultado, community, falta)
         modelo = resultado["modelo"]        # se acabou de ser descoberto, já vale para esta leitura
 
         fabricante = detectar_fabricante(modelo)
@@ -326,6 +358,9 @@ def consultar_impressora(impressora):
                 resultado["cor_status"] = cor_por_pct(pct)
             else:
                 resultado["cor_status"] = "sem_dados"
+                if _passou_intervalo(("toner", imp_id)):
+                    logger.warning(f"Ricoh {ip} online mas sem nível de toner legível; "
+                                   f"rode: docker exec -i monitor-toner python3 diagnostico_snmp.py {ip}")
 
         else:
             pct, cur, mx = ler_toner_padrao(ip, community)
