@@ -289,6 +289,6 @@ if __name__ == "__main__":
     logger.info("=" * 52)
     logger.info("  MONITOR DE TONER v2")
     logger.info(f"  Acesse: http://localhost:{PORT}")
-    logger.info(f"  Banco:  data/impressoras.db")
+    logger.info("  Banco:  data/impressoras.db")
     logger.info("=" * 52)
     app.run(host=HOST, port=PORT, debug=False)

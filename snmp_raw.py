@@ -17,7 +17,6 @@ API pública (compatível com a anterior):
     snmp_get, snmp_get_int, snmp_get_str  — um OID
     snmp_get_many                         — vários OIDs, devolve {oid: valor|None}
 """
-import os
 import random
 import socket
 import threading

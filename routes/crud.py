@@ -124,7 +124,7 @@ def criar():
         }), 201
     except sqlite3.IntegrityError:
         return jsonify({"erro": "IP já cadastrado"}), 409
-    except Exception as e:
+    except Exception:
         logger.exception("Erro no cadastro de impressoras")
         return jsonify({"erro": "Erro interno ao processar o pedido"}), 500
 
@@ -154,7 +154,7 @@ def atualizar(id_):
         atualizar_impressora(id_, dados_limpos)
         invalidar()
         return jsonify({"sucesso": True, "mensagem": "Impressora atualizada com sucesso"})
-    except Exception as e:
+    except Exception:
         logger.exception("Erro no cadastro de impressoras")
         return jsonify({"erro": "Erro interno ao processar o pedido"}), 500
 
@@ -170,6 +170,6 @@ def excluir(id_):
         excluir_impressora(id_)
         invalidar()
         return jsonify({"sucesso": True, "mensagem": "Impressora removida com sucesso"})
-    except Exception as e:
+    except Exception:
         logger.exception("Erro no cadastro de impressoras")
         return jsonify({"erro": "Erro interno ao processar o pedido"}), 500

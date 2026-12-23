@@ -54,7 +54,7 @@ def get_impressoras():
     forcar = request.args.get("forcar") in ("1", "true", "yes")
     try:
         payload, idade = poller.obter_payload(forcar=forcar)
-    except Exception as e:
+    except Exception:
         logger.exception("Erro ao consultar impressoras")
         return jsonify({"erro": "Erro ao consultar impressoras", "impressoras": [], "resumo": {}}), 500
     if payload is None:
