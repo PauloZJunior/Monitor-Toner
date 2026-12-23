@@ -1,0 +1,26 @@
+<!-- ═══════════════════ MODAL GERENCIADOR ═══════════════════ -->
+<div class="modal-backdrop hidden" id="modalBackdrop">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-header">
+      <span class="modal-title" id="modalTitle">Gerenciar Impressoras</span>
+      <button class="modal-close" id="btnFecharModal" aria-label="Fechar">×</button>
+    </div>
+    <div class="modal-body">
+      <!-- TABS -->
+      <div class="modal-tabs">
+        <button class="modal-tab active" id="tabBtnLista" data-tab="lista">📋 Lista</button>
+        <button class="modal-tab" id="tabBtnForm" data-tab="form">➕ Nova Impressora</button>
+      </div>
+
+      <!-- ALERTA -->
+      <div class="alert hidden" id="modalAlert">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <span id="modalAlertMsg"></span>
+      </div>
+
+{% include "partials/modais/gerenciar-lista.html" %}
+
+{% include "partials/modais/gerenciar-formulario.html" %}
+    </div>
+  </div>
+</div>

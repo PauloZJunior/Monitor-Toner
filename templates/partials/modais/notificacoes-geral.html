@@ -1,0 +1,29 @@
+      <!-- Configurações Gerais -->
+      <div class="notif-section">
+        <div class="notif-section-title">⚙️ Configurações Gerais</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Alertar quando nível estiver</label>
+            <div class="sel-wrap sel-wrap-full">
+              <select class="sel form-select-field sel-full" id="nNivel">
+                <option value="critico">🔴 Crítico (≤10%)</option>
+                <option value="baixo">🟠 Baixo (≤25%)</option>
+                <option value="medio">🟡 Médio (≤50%)</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="nIntervalo">Repetir o alerta</label>
+            <div class="sel-wrap sel-wrap-full">
+              <select class="sel form-select-field sel-full" id="nIntervalo">
+                <option value="0" selected>Nunca — avisar só uma vez (e de novo se piorar)</option>
+                <option value="1">A cada 1 hora</option>
+                <option value="2">A cada 2 horas</option>
+                <option value="4">A cada 4 horas</option>
+                <option value="8">A cada 8 horas</option>
+                <option value="24">A cada 24 horas</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>

@@ -103,7 +103,8 @@ def test_arquivos_do_icone_existem_e_sao_validos():
 
 
 def test_index_referencia_o_icone():
-    html = open(os.path.join(RAIZ, "templates", "index.html"), encoding="utf-8").read()
+    import app as app_mod
+    html = app_mod.app.jinja_env.get_template("index.html").render()      # página já montada com os parciais
     for trecho in ('rel="icon" href="/static/favicon.svg"', 'rel="shortcut icon" href="/favicon.ico"',
                    'rel="apple-touch-icon"'):
         assert trecho in html

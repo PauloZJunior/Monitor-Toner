@@ -1,0 +1,36 @@
+/* --------------------------------------------------------------------------
+   BARRA DE TONER
+   -------------------------------------------------------------------------- */
+.toner-section{margin-bottom:.85rem;}
+.toner-label{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:.4rem;}
+.toner-title{font-size:.72rem;font-weight:500;color:var(--text2);}
+.toner-pct{font-family:'Share Tech Mono',monospace;font-size:1.05rem;font-weight:600;}
+.toner-pct.p-critico{color:var(--critico);} .toner-pct.p-baixo{color:var(--baixo);}
+.toner-pct.p-medio{color:var(--medio);}     .toner-pct.p-ok{color:var(--ok);}
+.bar-track{height:6px;background:#989a9d;border-radius:3px;overflow:hidden;box-shadow: 0 0 3px rgba(255, 255, 255, 0.5);}
+.bar-fill{height:100%;border-radius:3px;transition:width .6s cubic-bezier(.4,0,.2,1);}
+.bar-fill.p-ok{background:var(--ok);} .bar-fill.p-medio{background:var(--medio);}
+.bar-fill.p-baixo{background:linear-gradient(90deg,var(--medio),var(--baixo));}
+.bar-fill.p-critico{background:var(--critico);}
+
+/* --------------------------------------------------------------------------
+   TINTA (impressoras coloridas)
+   -------------------------------------------------------------------------- */
+.ink-section{margin-bottom:.85rem;}
+.ink-title{font-size:.72rem;font-weight:600;color:var(--text2);margin-bottom:.5rem;}
+.ink-row{display:flex;align-items:center;gap:.5rem;margin-bottom:.35rem;}
+.ink-label{font-size:.7rem;font-weight:600;color:var(--text2);width:48px;flex-shrink:0;text-align:right;}
+.ink-track{flex:1;height:7px;background:#989a9d;border-radius:3px;overflow:hidden;box-shadow: 0 0 4px rgba(255, 255, 255, 0.5);}
+.ink-fill{height:100%;border-radius:3px;transition:width .6s cubic-bezier(.4,0,.2,1);}
+.ink-pct{font-family:'Share Tech Mono',monospace;font-size:.74rem;color:var(--text2);width:32px;text-align:right;flex-shrink:0;}
+.ink-pct.low{color:var(--critico);} .ink-pct.warn{color:var(--baixo);}
+
+/* N/D e OFFLINE */
+.toner-nd,.toner-offline{
+  display:flex;align-items:center;gap:.6rem;padding:.5rem .6rem;
+  background:var(--bg3);border-radius:var(--radius-sm);border:1px solid var(--border);
+  margin-bottom:.85rem;font-size:.8rem;color:var(--text2);
+}
+.toner-nd svg,.toner-offline svg{width:14px;height:14px;opacity:.5;flex-shrink:0;}
+.toner-nd-text strong{color:var(--text);font-size:.82rem;}
+

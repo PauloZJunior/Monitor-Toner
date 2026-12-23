@@ -1,0 +1,29 @@
+<!-- ═══════════ MODAL HISTÓRICO ═══════════ -->
+<div class="hist-modal-backdrop hidden" id="histModalBackdrop">
+  <div class="hist-modal" role="dialog" aria-modal="true" aria-labelledby="histTitle">
+    <div class="hist-header">
+      <span class="hist-title" id="histTitle">Histórico de Toner</span>
+      <button class="modal-close" id="btnFecharHistorico" aria-label="Fechar">×</button>
+    </div>
+    <div class="hist-body">
+      <div class="dias-sel">
+        <button class="dias-btn active" data-dias="7">7 dias</button>
+        <button class="dias-btn" data-dias="15">15 dias</button>
+        <button class="dias-btn" data-dias="30">30 dias</button>
+        <button class="dias-btn" data-dias="60">60 dias</button>
+      </div>
+      <div class="hist-stats">
+        <div class="hist-stat"><div class="hist-stat-val" id="hStatAtual">—</div><div class="hist-stat-lbl">Atual</div></div>
+        <div class="hist-stat"><div class="hist-stat-val" id="hStatMin">—</div><div class="hist-stat-lbl">Mínimo</div></div>
+        <div class="hist-stat"><div class="hist-stat-val" id="hStatMedio">—</div><div class="hist-stat-lbl">Médio</div></div>
+        <div class="hist-stat"><div class="hist-stat-val text-sm" id="hStatPrevisao">—</div><div class="hist-stat-lbl">Previsão fim</div></div>
+      </div>
+      <div class="hist-chart-wrap">
+        <canvas id="histChart"></canvas>
+      </div>
+      <div class="empty-msg-sm hidden" id="histEmpty">
+        Sem dados históricos suficientes para exibir o gráfico.
+      </div>
+    </div>
+  </div>
+</div>

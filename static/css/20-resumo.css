@@ -1,0 +1,25 @@
+/* --------------------------------------------------------------------------
+   SUMMARY — cartões de estatística
+   -------------------------------------------------------------------------- */
+.summary-bar{
+  position:relative;z-index:9;
+  display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;
+  padding:1.1rem 1.5rem;
+  background:var(--bg);
+}
+.summary-item{
+  background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);
+  padding:.95rem 1.1rem;display:flex;align-items:center;gap:.75rem;min-width:0;
+  transition:border-color .15s;
+}
+.summary-item:hover{border-color:var(--border2);}
+.s-icon{width:36px;height:36px;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.s-icon svg{width:17px;height:17px;}
+.s-total .s-icon{background:var(--accent-dim);}  .s-total .s-icon svg{stroke:var(--accent);}
+.s-online .s-icon{background:var(--ok-dim);}     .s-online .s-icon svg{stroke:var(--ok);}
+.s-critico .s-icon{background:var(--critico-dim);}  .s-critico .s-icon svg{stroke:var(--critico);}
+.s-offline .s-icon{background:var(--offline-dim);}  .s-offline .s-icon svg{stroke:var(--offline);}
+.s-num{font-family:'Share Tech Mono',monospace;font-size:1.5rem;font-weight:600;line-height:1;}
+.s-critico .s-num{color:var(--critico);} .s-offline .s-num{color:var(--offline);}
+.s-lbl{font-size:.9rem;font-weight:500;color:var(--text2);margin-top:.2rem;}
+

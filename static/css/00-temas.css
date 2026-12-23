@@ -1,0 +1,58 @@
+/* ==========================================================================
+   MONITOR DE TONER — visual clean/moderno
+   Mesma estrutura de classes do original (render.js, crud.js, etc. continuam
+   funcionando sem alteração). O que mudou: paleta, tipografia, espaçamento,
+   raios de borda e sombras.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   TEMAS
+   -------------------------------------------------------------------------- */
+[data-theme="dark"]{
+  --bg:#0d0f12;
+  --bg2:#16181c;
+  --bg3:#1e2126;
+  --border:#262a30;
+  --border2:#34383f;
+  --text:#eef0f2;
+  --text2:#9096a0;
+  --text3:#6b7280;
+  --card-hover:#414245;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 16px rgba(0,0,0,.28);
+  --modal-bg:#16181c;
+  --bgcard:#242527;
+}
+[data-theme="light"]{
+  --bg:#f6f7f9;
+  --bg2:#ffffff;
+  --bg3:#f1f3f6;
+  --border:#e5e8ec;
+  --border2:#d6dbe1;
+  --text:#151a21;
+  --text2:#5b6472;
+  --text3:#78818f;
+  --card-hover:#fbfbfc;
+  --shadow:0 1px 2px rgba(16,24,40,.04),0 6px 16px rgba(16,24,40,.06);
+  --modal-bg:#ffffff;
+  --bgcard:#ffffff;
+}
+:root{
+  --radius-sm:6px;
+  --radius:9px;
+  --radius-lg:14px;
+  --ok:#22c55e;        --ok-dim:#0f2b1e;
+  --medio:#f2b607;     --medio-dim:#2e2508;
+  --baixo:#f97316;     --baixo-dim:#2e1c08;
+  --critico:#ef4444;   --critico-dim:#2e1213;
+  --offline:#7b8492;   --offline-dim:#1e2126;
+  --accent:#3b82f6;    --accent-dim:#0f213d;
+}
+[data-theme="light"]{
+  --ok-dim:#e0f7e9;
+  --medio-dim:#fdf1cf;
+  --baixo-dim:#ffe7d3;
+  --critico-dim:#fde1e1;
+  --offline-dim:#eef1f4;
+  --accent-dim:#e2edff;
+}
+

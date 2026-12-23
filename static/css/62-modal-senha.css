@@ -1,0 +1,24 @@
+/* --------------------------------------------------------------------------
+   AUTH — Modal de senha
+   -------------------------------------------------------------------------- */
+.auth-modal{position:fixed;inset:0;background:rgba(10,12,15,.6);z-index:400;display:flex;align-items:center;justify-content:center;padding:1rem;backdrop-filter:blur(2px);}
+.auth-modal.hidden{display:none;}
+.auth-box{background:var(--modal-bg);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.9rem;max-width:360px;width:100%;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.35);}
+.auth-icon{font-size:2.3rem;margin-bottom:.6rem;}
+.auth-title{font-size:1.15rem;font-weight:700;margin-bottom:.3rem;}
+.auth-sub{font-size:.83rem;color:var(--text2);margin-bottom:1.3rem;line-height:1.5;}
+.auth-input-wrap{position:relative;margin-bottom:.85rem;}
+.auth-input{width:100%;background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:.65rem 2.6rem .65rem .9rem;border-radius:var(--radius-sm);font-size:.95rem;font-family:'Barlow',sans-serif;outline:none;transition:border-color .15s;}
+.auth-input:focus{border-color:var(--accent);}
+.auth-toggle{position:absolute;right:.7rem;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text3);cursor:pointer;padding:.2rem;}
+.auth-toggle:hover{color:var(--text2);}
+.auth-toggle svg{width:16px;height:16px;}
+.auth-error{font-size:.8rem;color:var(--critico);margin-bottom:.7rem;min-height:1.1rem;display:flex;align-items:center;justify-content:center;gap:.35rem;}
+.auth-error svg{width:14px;height:14px;flex-shrink:0;}
+.auth-actions{display:flex;gap:.7rem;justify-content:center;}
+.auth-badge{display:none;align-items:center;gap:.4rem;font-size:.72rem;color:var(--ok);font-family:'Share Tech Mono',monospace;background:var(--ok-dim);padding:.3rem .65rem;border-radius:999px;border:1px solid var(--ok);}
+.auth-badge.visible{display:flex;}
+.auth-badge svg{width:12px;height:12px;}
+.auth-badge .logout-btn{background:none;border:none;color:var(--ok);cursor:pointer;font-size:.68rem;margin-left:.3rem;opacity:.75;text-decoration:underline;font-family:'Share Tech Mono',monospace;}
+.auth-badge .logout-btn:hover{opacity:1;}
+

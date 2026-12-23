@@ -1,0 +1,33 @@
+<!-- TOOLBAR -->
+<div class="toolbar">
+  <label class="toolbar-lbl" for="selStatus">Status:</label>
+  <div class="sel-wrap"><select class="sel" id="selStatus">
+    <option value="todos">Todas</option>
+    <option value="critico">🔴 Crítico</option>
+    <option value="baixo">🟠 Baixo</option>
+    <option value="medio">🟡 Médio</option>
+    <option value="ok">🟢 OK</option>
+    <option value="offline">⚫ Offline</option>
+  </select></div>
+  <label class="toolbar-lbl" for="selEmpresa">Empresa:</label>
+  <div class="sel-wrap"><select class="sel" id="selEmpresa">
+    <option value="">Todas</option>
+  </select></div>
+  <label class="toolbar-lbl" for="selTipo">Tipo:</label>
+  <div class="sel-wrap"><select class="sel" id="selTipo">
+    <option value="">Todos</option>
+    <option value="toner">🖨️ Toner/Tinta</option>
+    <option value="etiqueta">🏷️ Etiqueta</option>
+  </select></div>
+  <label class="toolbar-lbl" for="selOrdem">Ordenar:</label>
+  <div class="sel-wrap"><select class="sel" id="selOrdem">
+    <option value="padrao">Padrão</option>
+    <option value="gravidade">Mais urgentes primeiro</option>
+    <option value="toner_asc">Toner: menor → maior</option>
+    <option value="toner_desc">Toner: maior → menor</option>
+    <option value="nome">Nome (A–Z)</option>
+    <option value="setor">Setor (A–Z)</option>
+    <option value="empresa">Empresa (A–Z)</option>
+  </select></div>
+  <input type="text" class="search-box" id="searchBox" placeholder="🔍  Buscar..." aria-label="Buscar impressora">
+</div>
