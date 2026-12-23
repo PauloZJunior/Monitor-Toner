@@ -63,9 +63,19 @@ Monitor-Toner/
 │   ├── historico.py                # Histórico detalhado por impressora
 │   └── notificacao.py               # Configuração de notificações
 ├── static/
-│   ├── css/main.css               # Todo o estilo da aplicação
+│   ├── css/                        # Um arquivo por assunto; o prefixo numérico é a ordem da cascata
+│   │   ├── 00-temas.css  05-base.css          # variáveis (claro/escuro), reset
+│   │   ├── 10-cabecalho.css  15-botoes.css  20-resumo.css  30-barra-ferramentas.css
+│   │   ├── 40-grade-e-cards.css  42-barra-toner-e-tinta.css  44-meta-e-rodape.css
+│   │   ├── 50-estados.css                      # carregando, vazio, atualização automática, aviso do "Despertar"
+│   │   ├── 60..74-modal-*.css  70-sparkline-previsao.css   # janelas (gerenciar, senha, histórico, notificações)
+│   │   └── 80-acessibilidade.css  85-responsivo.css  90-utilitarios.css  95-modo-tv.css
 │   └── js/                         # Módulos JS (state, api, render, events, crud, etc.)
-├── templates/index.html            # Único template HTML
+├── templates/
+│   ├── index.html                  # Esqueleto da página: só os {% include %} dos parciais
+│   └── partials/                   # cabecalho, resumo, barra-ferramentas, grade, scripts...
+│       └── modais/                 # gerenciar (lista + formulário), confirmar, senha, historico, notificacoes (geral/e-mail/webhook)
+├── scripts/auto-update.sh          # Deploy no servidor (chamado pelo GitHub Actions)
 └── docker-compose.yml
 ```
 
@@ -203,3 +213,9 @@ Instalação única do runner (usuário `infra`, que já usa o Docker):
 3. Remover o cron antigo (`crontab -e` como `infra`, apagar a linha do `auto-update.sh`).
 
 Disparo manual (refaz o deploy mesmo sem commit novo): aba **Actions → Deploy Monitor Toner → Run workflow**.
+
+### Mexendo na interface
+
+- **HTML:** cada pedaço da tela é um arquivo em `templates/partials/` (as janelas, em `partials/modais/`). O `index.html` só lista os parciais, na ordem em que aparecem.
+- **CSS:** edite o arquivo do assunto (ex.: `10-cabecalho.css`). **Arquivo CSS novo:** use um número entre os existentes (a ordem importa: o que vem depois vence) e acrescente a linha `<link>` em `templates/partials/head.html`.
+- **O que protege você:** `tests/test_templates.py` falha se um parcial ficar sem uso, se um CSS não tiver `<link>`, se uma tag ficar aberta ou se o JS usar um `id` que não existe mais no HTML.

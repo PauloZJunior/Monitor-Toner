@@ -1,0 +1,49 @@
+/* --------------------------------------------------------------------------
+   GRID + CARD
+   -------------------------------------------------------------------------- */
+.grid-container{
+  position:relative;z-index:9;
+  padding: 5px 1rem 2rem;
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(325px,1fr));
+  gap:1rem;
+}
+.card{
+  background:var(--bgcard);border:1px solid var(--border);border-radius:var(--radius-lg);
+  padding:1.2rem;position:relative;overflow:hidden;
+  transition:background .15s,border-color .15s,box-shadow .15s;
+  box-shadow: 0 0 2px rgba(255, 255, 255, 0.5);
+}
+.card:hover{background:var(--card-hover);border-color:var(--border2);box-shadow:var(--shadow);}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
+.card.ok::before{background:var(--ok);} .card.medio::before{background:var(--medio);}
+.card.baixo::before{background:var(--baixo);} .card.critico::before{background:var(--critico);}
+.card.offline::before{background:var(--offline);} .card.sem_dados::before{background:var(--border2);}
+
+.card-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:.85rem;gap:.5rem;}
+.card-title .card-name{font-weight:600;font-size:.92rem;color:var(--text);line-height:1.3;}
+.card-title .card-empresa{font-size:.68rem;font-weight:600;color:#8b5cf6;letter-spacing:.03em;text-transform:uppercase;margin-top:.15rem;}
+.card-title .card-ip{font-family:'Share Tech Mono',monospace;font-size:.8rem;color:var(--text3);margin-top:.15rem;}
+.card-header-right{display:flex;flex-direction:column;align-items:flex-end;gap:.4rem;flex-shrink:0;}
+
+.badge{padding:.22rem .55rem;border-radius:999px;font-size:.65rem;font-weight:600;letter-spacing:.02em;}
+.badge-ok{background:var(--ok-dim);color:var(--ok);}
+.badge-medio{background:var(--medio-dim);color:var(--medio);}
+.badge-baixo{background:var(--baixo-dim);color:var(--baixo);}
+.badge-critico{background:var(--critico-dim);color:var(--critico);animation:pulse-b 1.8s ease-in-out infinite;}
+.badge-offline{background:var(--offline-dim);color:var(--offline);}
+.badge-sem_dados{background:var(--bg3);color:var(--text3);}
+@keyframes pulse-b{0%,100%{opacity:1}50%{opacity:.55}}
+
+/* ações do card — reveladas no hover, para reduzir ruído visual */
+.card-actions{display:flex;gap:.3rem;opacity:0;transition:opacity .15s;}
+.card:hover .card-actions,.card:focus-within .card-actions{opacity:1;}
+.card-btn{
+  width:27px;height:27px;border-radius:var(--radius-sm);border:1px solid var(--border);
+  background:var(--bg3);color:var(--text2);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:all .15s;
+}
+.card-btn svg{width:13px;height:13px;}
+.card-btn:hover.edit{border-color:var(--accent);color:var(--accent);}
+.card-btn:hover.del{border-color:var(--critico);color:var(--critico);}
+

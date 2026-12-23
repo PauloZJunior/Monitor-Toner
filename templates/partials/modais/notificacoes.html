@@ -1,0 +1,26 @@
+<!-- ═══════════ MODAL NOTIFICAÇÕES ═══════════ -->
+<div class="notif-modal-backdrop hidden" id="notifModalBackdrop">
+  <div class="notif-modal" role="dialog" aria-modal="true" aria-labelledby="notifTitulo">
+    <div class="hist-header">
+      <span class="hist-title" id="notifTitulo">🔔 Configurar Notificações</span>
+      <button class="modal-close" id="btnFecharNotificacoes" aria-label="Fechar">×</button>
+    </div>
+    <div class="hist-body">
+      <div class="alert hidden" id="notifAlert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><span id="notifAlertMsg"></span></div>
+
+{% include "partials/modais/notificacoes-geral.html" %}
+
+{% include "partials/modais/notificacoes-email.html" %}
+
+{% include "partials/modais/notificacoes-webhook.html" %}
+
+      <div class="form-actions">
+        <button class="btn btn-ghost" id="btnCancelarNotificacoes">Cancelar</button>
+        <button class="btn btn-primary" id="btnSalvarNotificacoes">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/></svg>
+          Salvar Configurações
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

@@ -113,8 +113,14 @@ def _versao_dos_estaticos():
             h.update(os.path.relpath(caminho, pasta).encode())
             with open(caminho, "rb") as f:
                 h.update(f.read())
-    with open(os.path.join(os.path.dirname(__file__), "templates", "index.html"), "rb") as f:
-        h.update(f.read())
+    # a página agora é montada de vários parciais: qualquer um que mude muda o hash
+    pasta_tpl = os.path.join(os.path.dirname(__file__), "templates")
+    for raiz, _dirs, arqs in sorted(os.walk(pasta_tpl)):
+        for nome in sorted(arqs):
+            caminho = os.path.join(raiz, nome)
+            h.update(os.path.relpath(caminho, pasta_tpl).encode())
+            with open(caminho, "rb") as f:
+                h.update(f.read())
     return h.hexdigest()[:10]
 
 
@@ -167,7 +173,6 @@ if os.environ.get("MONITOR_POLLER", "1") != "0":
     from modules.poller import iniciar as iniciar_poller
     iniciar_poller()
 
-TEMPLATE_DIR = os.path.join(os.path.dirname(__file__), "templates")
 
 @app.route("/healthz")
 def healthz():
@@ -195,11 +200,10 @@ _INDEX_HTML = None
 
 
 def _index_html():
-    """index.html com ?v=<hash> em todos os /static/... (montado uma vez, na primeira visita)."""
+    """Página inicial (templates/index.html + parciais) com ?v=<hash> em todos os /static/... (montada uma vez, na primeira visita)."""
     global _INDEX_HTML
     if _INDEX_HTML is None:
-        with open(os.path.join(TEMPLATE_DIR, "index.html"), encoding="utf-8") as f:
-            html = f.read()
+        html = app.jinja_env.get_template("index.html").render()   # monta os parciais de templates/partials/
         versao = _versao_dos_estaticos()
         _INDEX_HTML = re.sub(r'(/static/[A-Za-z0-9_./-]+\.(?:js|css|svg|png|ico))(?=["\'])',
                              lambda m: f"{m.group(1)}?v={versao}", html)

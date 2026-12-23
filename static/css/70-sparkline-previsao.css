@@ -1,0 +1,13 @@
+/* --------------------------------------------------------------------------
+   SPARKLINE / TEMPO DE RESPOSTA / PREVISÃO
+   -------------------------------------------------------------------------- */
+.sparkline-wrap{margin-bottom:.75rem;}
+.sparkline-lbl{font-size:.68rem;font-weight:500;color:var(--text3);margin-bottom:.3rem;display:flex;justify-content:space-between;}
+.sparkline-lbl span:last-child{color:var(--text2);}
+canvas.sparkline{width:100%;height:32px;display:block;border-radius:var(--radius-sm);}
+
+.resp-time{font-family:'Share Tech Mono',monospace;font-size:.7rem;color:var(--text3);margin-top:.15rem;}
+.resp-time.fast{color:var(--ok);} .resp-time.slow{color:var(--baixo);} .resp-time.vslow{color:var(--critico);}
+
+.previsao-badge{display:inline-flex;align-items:center;gap:.3rem;background:var(--medio-dim);border:1px solid var(--medio);color:var(--medio);padding:.2rem .55rem;border-radius:999px;font-size:.68rem;font-weight:600;margin-bottom:.65rem;}
+

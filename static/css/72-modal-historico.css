@@ -1,0 +1,18 @@
+/* --------------------------------------------------------------------------
+   MODAL HISTÓRICO
+   -------------------------------------------------------------------------- */
+.hist-modal-backdrop{position:fixed;inset:0;background:rgba(10,12,15,.6);z-index:150;display:flex;align-items:center;justify-content:center;padding:1rem;backdrop-filter:blur(2px);}
+.hist-modal-backdrop.hidden{display:none;}
+.hist-modal{background:var(--modal-bg);border:1px solid var(--border);border-radius:var(--radius-lg);width:100%;max-width:720px;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.35);}
+.hist-header{display:flex;align-items:center;justify-content:space-between;padding:1.1rem 1.4rem;border-bottom:1px solid var(--border);}
+.hist-title{font-size:1.02rem;font-weight:700;}
+.hist-body{flex:1;overflow-y:auto;padding:1.3rem 1.4rem;}
+.hist-chart-wrap{position:relative;height:200px;margin-bottom:1rem;}
+.hist-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem;margin-bottom:1.1rem;}
+.hist-stat{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:.7rem .8rem;text-align:center;}
+.hist-stat-val{font-family:'Share Tech Mono',monospace;font-size:1.15rem;font-weight:600;}
+.hist-stat-lbl{font-size:.68rem;color:var(--text2);margin-top:.15rem;}
+.dias-sel{display:flex;gap:.4rem;margin-bottom:.8rem;}
+.dias-btn{background:var(--bg3);border:1px solid var(--border);color:var(--text2);padding:.35rem .8rem;border-radius:999px;font-size:.78rem;cursor:pointer;transition:all .15s;}
+.dias-btn.active{background:var(--accent);border-color:var(--accent);color:#fff;}
+

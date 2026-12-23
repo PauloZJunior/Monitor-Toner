@@ -1,0 +1,26 @@
+/* BOTÕES — sentence case, mais leves que o all-caps original */
+.btn{
+  display:inline-flex;align-items:center;gap:.4rem;
+  padding:.42rem .85rem;border-radius:var(--radius-sm);
+  font-family:'Barlow',sans-serif;font-size:.82rem;font-weight:600;
+  cursor:pointer;transition:background .15s,border-color .15s,color .15s,transform .05s;
+  border:1px solid;white-space:nowrap;
+}
+.btn:active{transform:scale(.98);}
+.btn svg{width:14px;height:14px;flex-shrink:0;}
+.btn-icon{width:36px;height:36px;padding:0;justify-content:center;}
+.btn-icon svg{width:16px;height:16px;}
+.btn-primary{background:var(--accent-dim);border-color:var(--accent);color:var(--accent);}
+.btn-primary:hover{background:var(--accent);color:#fff;}
+.btn-success{background:var(--ok-dim);border-color:var(--ok);color:var(--ok);}
+.btn-success:hover{background:var(--ok);color:#06210f;}
+.btn-ghost{background:transparent;border-color:var(--border2);color:var(--text2);}
+.btn-ghost:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-dim);}
+.btn-danger{background:var(--critico-dim);border-color:var(--critico);color:var(--critico);}
+.btn-danger:hover{background:var(--critico);color:#fff;}
+.btn-warning{background:var(--medio-dim);border-color:var(--medio);color:var(--medio);}
+.btn-warning:hover{background:var(--medio);color:#241d05;}
+.btn.loading{opacity:.6;pointer-events:none;}
+.btn.loading svg{animation:spin 1s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+

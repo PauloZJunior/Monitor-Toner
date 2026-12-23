@@ -1,0 +1,11 @@
+/* --------------------------------------------------------------------------
+   ACESSIBILIDADE
+   -------------------------------------------------------------------------- */
+.btn:focus-visible,.card-btn:focus-visible,.sel:focus-visible,.search-box:focus-visible,
+.form-input:focus-visible,.form-select-field:focus-visible,.dias-btn:focus-visible,
+.modal-tab:focus-visible,.auth-input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+@media(prefers-reduced-motion:reduce){
+  .badge-critico,.ar-dot,.btn.loading svg,.loader{animation:none!important;}
+  .card,.card-actions,.bar-fill,.ink-fill,.wt-bar,.summary-item{transition:none!important;}
+}
+

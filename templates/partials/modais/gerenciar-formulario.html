@@ -1,0 +1,57 @@
+      <!-- TAB: FORMULÁRIO -->
+      <div class="tab-panel" id="tab-form">
+        <input type="hidden" id="formId">
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Nome <span>*</span></label>
+            <input class="form-input" id="fNome" placeholder="Ex: Impressora Recepção">
+          </div>
+          <div class="form-group">
+            <label class="form-label">IP <span>*</span></label>
+            <input class="form-input" id="fIp" placeholder="Ex: 192.168.1.100">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Modelo</label>
+            <input class="form-input" id="fModelo" placeholder="Opcional — descoberto via SNMP automaticamente">
+            <span class="form-hint">Inclua a marca para detecção automática do fabricante</span>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Tipo de Impressora <span>*</span></label>
+            <div class="sel-wrap sel-wrap-full">
+              <select class="sel form-select-field sel-full" id="fTipo">
+                <option value="toner">🖨️ Toner / Tinta (laser, jato de tinta)</option>
+                <option value="etiqueta">🏷️ Etiqueta térmica (Zebra, Argox, Elgin...)</option>
+              </select>
+            </div>
+            <span class="form-hint" id="tipoHint">Etiqueta: apenas verifica online/offline, sem leitura de toner</span>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Community SNMP</label>
+            <input class="form-input" id="fCommunity" placeholder="public" value="public">
+            <span class="form-hint" id="communityHint">Não necessário para impressoras de etiqueta</span>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Setor</label>
+            <input class="form-input" id="fSetor" placeholder="Ex: Recepção, TI, Financeiro">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Empresa</label>
+            <input class="form-input" id="fEmpresa" placeholder="Ex: Empresa A">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Nº Série</label>
+            <input class="form-input" id="fSerial" placeholder="Opcional — descoberto via SNMP automaticamente">
+          </div>
+          <div class="form-group">
+            <label class="form-label">MAC</label>
+            <input class="form-input" id="fMac" placeholder="Opcional — descoberto via SNMP automaticamente">
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-ghost" id="btnCancelarForm">Cancelar</button>
+          <button class="btn btn-primary" id="btnSalvar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            Salvar
+          </button>
+        </div>
+      </div>

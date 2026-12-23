@@ -1,0 +1,30 @@
+      <!-- Webhook -->
+      <div class="notif-section">
+        <div class="notif-section-title">🔗 Webhook (Teams / Slack / Genérico)</div>
+        <div class="toggle-wrap">
+          <label class="toggle"><input type="checkbox" id="nWebhookAtivo"><span class="toggle-slider"></span></label>
+          <span class="toggle-label">Ativar webhook</span>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Tipo</label>
+            <div class="sel-wrap sel-wrap-full">
+              <select class="sel form-select-field sel-full" id="nWebhookTipo">
+                <option value="teams">Microsoft Teams</option>
+                <option value="slack">Slack</option>
+                <option value="generic">Genérico (JSON)</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">URL do Webhook</label>
+            <input class="form-input" id="nWebhookUrl" placeholder="https://...">
+          </div>
+        </div>
+        <div class="flex-end-row">
+          <button class="btn btn-ghost btn-sm" id="btnTestarWebhook">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            Testar Webhook
+          </button>
+        </div>
+      </div>
