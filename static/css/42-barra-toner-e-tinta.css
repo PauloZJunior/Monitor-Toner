@@ -7,7 +7,7 @@
 .toner-pct{font-family:'Share Tech Mono',monospace;font-size:1.05rem;font-weight:600;}
 .toner-pct.p-critico{color:var(--critico);} .toner-pct.p-baixo{color:var(--baixo);}
 .toner-pct.p-medio{color:var(--medio);}     .toner-pct.p-ok{color:var(--ok);}
-.bar-track{height:6px;background:#989a9d;border-radius:3px;overflow:hidden;box-shadow: 0 0 3px rgba(255, 255, 255, 0.5);}
+.bar-track{height:6px;background:var(--track);border-radius:3px;overflow:hidden;}
 .bar-fill{height:100%;border-radius:3px;transition:width .6s cubic-bezier(.4,0,.2,1);}
 .bar-fill.p-ok{background:var(--ok);} .bar-fill.p-medio{background:var(--medio);}
 .bar-fill.p-baixo{background:linear-gradient(90deg,var(--medio),var(--baixo));}
@@ -20,7 +20,7 @@
 .ink-title{font-size:.72rem;font-weight:600;color:var(--text2);margin-bottom:.5rem;}
 .ink-row{display:flex;align-items:center;gap:.5rem;margin-bottom:.35rem;}
 .ink-label{font-size:.7rem;font-weight:600;color:var(--text2);width:48px;flex-shrink:0;text-align:right;}
-.ink-track{flex:1;height:7px;background:#989a9d;border-radius:3px;overflow:hidden;box-shadow: 0 0 4px rgba(255, 255, 255, 0.5);}
+.ink-track{flex:1;height:7px;background:var(--track);border-radius:3px;overflow:hidden;}
 .ink-fill{height:100%;border-radius:3px;transition:width .6s cubic-bezier(.4,0,.2,1);}
 .ink-pct{font-family:'Share Tech Mono',monospace;font-size:.74rem;color:var(--text2);width:32px;text-align:right;flex-shrink:0;}
 .ink-pct.low{color:var(--critico);} .ink-pct.warn{color:var(--baixo);}

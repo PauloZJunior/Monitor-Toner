@@ -1,0 +1,55 @@
+/* --------------------------------------------------------------------------
+   ACABAMENTO DOS TEMAS
+   As variáveis ficam em 00-temas.css; aqui só o que não dá para resolver com variável
+   (sombras, vidro, botão primário). Os níveis de toner não mudam entre os temas.
+   -------------------------------------------------------------------------- */
+
+/* ── Claro: papel quente, cartões brancos, sombra leve ─────────────────────── */
+[data-theme="light"] header{background:var(--bg);border-bottom-color:var(--border);}
+[data-theme="light"] .summary-item,
+[data-theme="light"] .card{background:var(--bgcard);border-color:var(--border);box-shadow:0 1px 2px rgba(60,55,30,.04);}
+[data-theme="light"] .card:hover{border-color:var(--border2);box-shadow:var(--shadow);}
+[data-theme="light"] .sel,
+[data-theme="light"] .search-box{background:var(--bgcard);border-color:var(--border);}
+[data-theme="light"] .btn-primary{background:var(--accent);border-color:var(--accent);color:#fff;}
+[data-theme="light"] .btn-primary:hover{background:#3a3e43;border-color:#3a3e43;color:#fff;}
+[data-theme="light"] .btn-ghost{border-color:var(--border2);color:var(--text);}
+[data-theme="light"] .btn-ghost:hover{border-color:var(--accent);background:var(--accent-dim);color:var(--accent);}
+[data-theme="light"] .header-title span{color:var(--text);}
+[data-theme="light"] .modal,
+[data-theme="light"] .hist-modal,
+[data-theme="light"] .notif-modal,
+[data-theme="light"] .auth-box,
+[data-theme="light"] .confirm-box{box-shadow:0 20px 50px rgba(60,55,30,.22);}
+
+/* ── Escuro: azul-noite com painéis de vidro ───────────────────────────────── */
+[data-theme="dark"] body{
+  background:
+    radial-gradient(900px 420px at 12% -8%,rgba(94,110,255,.10),transparent 60%),
+    radial-gradient(700px 380px at 100% 0%,rgba(168,85,247,.07),transparent 55%),
+    var(--bg);
+  background-attachment:fixed;
+}
+[data-theme="dark"] header{background:rgba(17,19,30,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
+[data-theme="dark"] .summary-item,
+[data-theme="dark"] .card{
+  background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012)),var(--bgcard);
+  border-color:var(--border);
+  box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 8px 22px rgba(0,0,0,.32);
+}
+[data-theme="dark"] .card:hover{
+  background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.02)),var(--card-hover);
+  border-color:var(--border2);box-shadow:var(--shadow);
+}
+[data-theme="dark"] .sel,
+[data-theme="dark"] .search-box{background:var(--bg2);border-color:var(--border);}
+[data-theme="dark"] .modal,
+[data-theme="dark"] .hist-modal,
+[data-theme="dark"] .notif-modal,
+[data-theme="dark"] .auth-box,
+[data-theme="dark"] .confirm-box{
+  background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.01)),var(--modal-bg);
+  box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 24px 60px rgba(0,0,0,.6);
+}
+[data-theme="dark"] .btn-primary:hover{color:#0a0b12;}
+[data-theme="dark"] .logo-mark svg{fill:#0a0b12;}

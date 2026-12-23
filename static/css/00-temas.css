@@ -8,38 +8,44 @@
 /* --------------------------------------------------------------------------
    TEMAS
    -------------------------------------------------------------------------- */
+/* Dois visuais:
+   · claro  — papel quente (bege) com cartões brancos e preto como cor de destaque;
+   · escuro — azul-noite com painéis de vidro.
+   As cores dos NÍVEIS de toner (ok, médio, baixo, crítico, offline) são as mesmas nos dois. */
 [data-theme="dark"]{
-  --bg:#0d0f12;
-  --bg2:#16181c;
-  --bg3:#1e2126;
-  --border:#262a30;
-  --border2:#34383f;
-  --text:#eef0f2;
-  --text2:#9096a0;
-  --text3:#6b7280;
-  --card-hover:#414245;
-  --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 16px rgba(0,0,0,.28);
-  --modal-bg:#16181c;
-  --bgcard:#242527;
+  --bg:#0a0b12;
+  --bg2:#11131e;
+  --bg3:#181b29;
+  --border:#22263a;
+  --border2:#33384f;
+  --text:#eceef7;
+  --text2:#9ba1ba;
+  --text3:#6d7490;
+  --card-hover:#191c2c;
+  --shadow:0 1px 0 rgba(255,255,255,.04) inset,0 10px 28px rgba(0,0,0,.4);
+  --modal-bg:#11131e;
+  --bgcard:#141726;
+  --track:#262b40;
 }
 [data-theme="light"]{
-  --bg:#f6f7f9;
-  --bg2:#ffffff;
-  --bg3:#f1f3f6;
-  --border:#e5e8ec;
-  --border2:#d6dbe1;
-  --text:#151a21;
-  --text2:#5b6472;
-  --text3:#78818f;
-  --card-hover:#fbfbfc;
-  --shadow:0 1px 2px rgba(16,24,40,.04),0 6px 16px rgba(16,24,40,.06);
-  --modal-bg:#ffffff;
+  --bg:#efeee6;
+  --bg2:#fbfaf6;
+  --bg3:#f3f2ea;
+  --border:#e1dfd3;
+  --border2:#cfccbe;
+  --text:#17191c;
+  --text2:#5d5e58;
+  --text3:#85867e;
+  --card-hover:#ffffff;
+  --shadow:0 1px 2px rgba(60,55,30,.05),0 8px 22px rgba(60,55,30,.08);
+  --modal-bg:#fdfcf9;
   --bgcard:#ffffff;
+  --track:#e6e4d9;
 }
 :root{
-  --radius-sm:6px;
-  --radius:9px;
-  --radius-lg:14px;
+  --radius-sm:10px;
+  --radius:12px;
+  --radius-lg:18px;
   --ok:#22c55e;        --ok-dim:#0f2b1e;
   --medio:#f2b607;     --medio-dim:#2e2508;
   --baixo:#f97316;     --baixo-dim:#2e1c08;
@@ -47,12 +53,21 @@
   --offline:#7b8492;   --offline-dim:#1e2126;
   --accent:#3b82f6;    --accent-dim:#0f213d;
 }
-[data-theme="light"]{
-  --ok-dim:#e0f7e9;
-  --medio-dim:#fdf1cf;
-  --baixo-dim:#ffe7d3;
-  --critico-dim:#fde1e1;
-  --offline-dim:#eef1f4;
-  --accent-dim:#e2edff;
+[data-theme="dark"]{
+  --ok-dim:#10281f;
+  --medio-dim:#2a2410;
+  --baixo-dim:#2c1e13;
+  --critico-dim:#2d1620;
+  --offline-dim:#1b1e2d;
+  --accent:#7ea4ff;
+  --accent-dim:#182246;
 }
-
+[data-theme="light"]{
+  --ok-dim:#e3f4e6;
+  --medio-dim:#faf0cc;
+  --baixo-dim:#fde6d2;
+  --critico-dim:#fbe1df;
+  --offline-dim:#ebeae2;
+  --accent:#1c1f22;       /* preto suave: botões e destaques, como no modelo de referência */
+  --accent-dim:#e7e6dc;
+}
