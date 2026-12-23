@@ -2,7 +2,6 @@
 config.py — Configurações globais, OIDs SNMP e constantes
 """
 import os
-import sys
 
 # ── Caminhos ──────────────────────────────────────────
 BASE_DIR  = os.path.dirname(os.path.abspath(__file__))

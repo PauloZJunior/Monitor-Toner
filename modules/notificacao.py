@@ -318,7 +318,7 @@ def _enviar_webhook(cfg, titulo, detalhe, impressora, percentual):
     except urllib.error.HTTPError as e:
         return False, f"HTTP {e.code}: {e.reason}"
     except socket.timeout:
-        return False, f"Timeout ao conectar ao webhook (10s)"
+        return False, "Timeout ao conectar ao webhook (10s)"
     except Exception as e:
         return False, str(e)
 

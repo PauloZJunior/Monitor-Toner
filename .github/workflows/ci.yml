@@ -41,7 +41,6 @@ jobs:
 
   lint:
     runs-on: ubuntu-latest
-    continue-on-error: true               # só avisa por enquanto; vire obrigatório quando estiver limpo
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
