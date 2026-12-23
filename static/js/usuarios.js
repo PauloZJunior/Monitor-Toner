@@ -1,11 +1,14 @@
 // usuarios.js — Tela de usuários e permissões (administrador) e troca de senha
 
+import { PAPEL_ROTULO, definirUsuario, exigirAuth } from './auth.js';
+import { esc, estado } from './state.js';
+
 let _senhaAlvo = null;          // null = a minha senha; { id, nome } = redefinir a de outro usuário
 let _usuarioParaExcluir = null; // id aguardando o segundo clique de confirmação
 let _timerExcluir = null;
 
 // ── chamada à API com tratamento comum de sessão/permissão ──
-async function chamarUsuarios(url, metodo, corpo) {
+export async function chamarUsuarios(url, metodo, corpo) {
   try {
     const res = await fetch(url, {
       method: metodo || 'GET',
@@ -21,25 +24,25 @@ async function chamarUsuarios(url, metodo, corpo) {
   }
 }
 
-function alertaUsuarios(tipo, msg) {
+export function alertaUsuarios(tipo, msg) {
   const el = document.getElementById('usuariosAlert');
   el.className = `alert alert-${tipo}`;
   document.getElementById('usuariosAlertMsg').textContent = msg;
   if (tipo === 'success') setTimeout(() => el.classList.add('hidden'), 3500);
 }
 
-function abrirUsuarios() {
-  if (!_usuario || !_usuario.permissoes.gerenciar_usuarios) return;
+export function abrirUsuarios() {
+  if (!estado._usuario || !estado._usuario.permissoes.gerenciar_usuarios) return;
   document.getElementById('usuariosBackdrop').classList.remove('hidden');
   document.getElementById('usuariosAlert').classList.add('hidden');
   carregarUsuarios();
 }
 
-function fecharUsuarios() {
+export function fecharUsuarios() {
   document.getElementById('usuariosBackdrop').classList.add('hidden');
 }
 
-async function carregarUsuarios() {
+export async function carregarUsuarios() {
   const r = await chamarUsuarios('/usuarios');
   if (!r.ok) {
     if (r.status !== 401) alertaUsuarios('danger', r.data.erro || 'Não foi possível carregar os usuários');
@@ -48,7 +51,7 @@ async function carregarUsuarios() {
   renderizarUsuarios(r.data);
 }
 
-function renderizarUsuarios(data) {
+export function renderizarUsuarios(data) {
   document.getElementById('usuariosPapeis').innerHTML = Object.keys(PAPEL_ROTULO).map(p =>
     `<div><strong>${esc(PAPEL_ROTULO[p])}</strong>${esc((data.papeis || {})[p] || '')}</div>`).join('');
 
@@ -74,7 +77,7 @@ function renderizarUsuarios(data) {
   }).join('');
 }
 
-async function criarUsuario() {
+export async function criarUsuario() {
   const corpo = {
     usuario: document.getElementById('uUsuario').value.trim().toLowerCase(),
     nome:    document.getElementById('uNome').value.trim(),
@@ -89,13 +92,13 @@ async function criarUsuario() {
   carregarUsuarios();
 }
 
-async function mudarPapelUsuario(id, papel) {
+export async function mudarPapelUsuario(id, papel) {
   const r = await chamarUsuarios(`/usuarios/${id}`, 'PUT', { papel });
   alertaUsuarios(r.ok ? 'success' : 'danger', r.ok ? 'Permissão atualizada' : (r.data.erro || 'Não foi possível mudar a permissão'));
   carregarUsuarios();
 }
 
-async function alternarBloqueioUsuario(id, estavaAtivo) {
+export async function alternarBloqueioUsuario(id, estavaAtivo) {
   const r = await chamarUsuarios(`/usuarios/${id}`, 'PUT', { ativo: !estavaAtivo });
   alertaUsuarios(r.ok ? 'success' : 'danger',
     r.ok ? (estavaAtivo ? 'Usuário bloqueado (a sessão dele já caiu)' : 'Usuário desbloqueado') : (r.data.erro || 'Não foi possível alterar'));
@@ -103,7 +106,7 @@ async function alternarBloqueioUsuario(id, estavaAtivo) {
 }
 
 // Exclusão em dois cliques: o primeiro troca o texto do botão, o segundo (em até 4 s) confirma.
-async function excluirUsuario(id, botao) {
+export async function excluirUsuario(id, botao) {
   if (_usuarioParaExcluir !== id) {
     _usuarioParaExcluir = id;
     botao.textContent = 'Confirmar?';
@@ -119,7 +122,7 @@ async function excluirUsuario(id, botao) {
 }
 
 // ── troca de senha (a minha, ou a de outro usuário feita por um administrador) ──
-function abrirTrocaSenha(alvo) {
+export function abrirTrocaSenha(alvo) {
   _senhaAlvo = alvo || null;
   document.getElementById('senhaTitulo').textContent = alvo ? `Redefinir a senha de ${alvo.nome}` : 'Minha senha';
   document.getElementById('senhaSub').textContent = alvo
@@ -132,19 +135,19 @@ function abrirTrocaSenha(alvo) {
   setTimeout(() => document.getElementById(alvo ? 'senhaNova' : 'senhaAtual').focus(), 100);
 }
 
-function fecharTrocaSenha() {
+export function fecharTrocaSenha() {
   document.getElementById('senhaModal').classList.add('hidden');
   ['senhaAtual', 'senhaNova', 'senhaNova2'].forEach(id => { document.getElementById(id).value = ''; });
 }
 
-function mensagemSenha(msg, ok) {
+export function mensagemSenha(msg, ok) {
   const box = document.getElementById('senhaErro');
   box.classList.toggle('ok', !!ok);
   document.getElementById('senhaErroMsg').textContent = msg;
   box.classList.remove('hidden');
 }
 
-async function salvarSenha() {
+export async function salvarSenha() {
   const nova = document.getElementById('senhaNova').value;
   if (nova.length < 8) { mensagemSenha('A senha precisa ter pelo menos 8 caracteres'); return; }
   if (nova !== document.getElementById('senhaNova2').value) { mensagemSenha('As duas senhas novas não são iguais'); return; }

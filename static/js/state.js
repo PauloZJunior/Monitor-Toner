@@ -1,21 +1,27 @@
 // state.js — Estado global da aplicação
-let todosOsDados  = [];
-let filtroStatus  = 'todos';
-let filtroEmpresa = null;
-let filtroTipo    = null;
-let ordenacao     = 'padrao';
-let modoTV        = false;
-let ultimaCarga   = 0;      // Date.now() da última resposta do servidor
-let countdown     = 300;
-let countdownTimer;
-let tabAtual      = 'lista';
-let _isAutenticado = false;
-let _usuario       = null;     // { usuario, nome, papel, permissoes } de quem está logado
-let _authCallback  = null;
-let _histImpId = null, _histDias = 7, _histChart = null;
-let _idParaExcluir = null;
+// Tudo que muda durante o uso fica neste objeto: um módulo ES não pode reatribuir uma
+// variável importada, mas pode alterar as propriedades de um objeto importado.
+export const estado = {
+  todosOsDados: [],
+  filtroStatus: 'todos',
+  filtroEmpresa: null,
+  filtroTipo: null,
+  ordenacao: 'padrao',
+  modoTV: false,
+  ultimaCarga: 0, // Date.now() da última resposta do servidor
+  countdown: 300,
+  countdownTimer: undefined,
+  tabAtual: 'lista',
+  _isAutenticado: false,
+  _usuario: null, // { usuario, nome, papel, permissoes } de quem está logado
+  _authCallback: null,
+  _histImpId: null,
+  _histDias: 7,
+  _histChart: null,
+  _idParaExcluir: null,
+};
 
-const STATUS_LABEL = {
+export const STATUS_LABEL = {
   ok:       'Normal',
   medio:    'Médio',
   baixo:    'Baixo',
@@ -25,7 +31,7 @@ const STATUS_LABEL = {
 };
 
 // Sanitização XSS — escapa HTML em dados vindos do servidor
-function esc(str) {
+export function esc(str) {
   if (!str && str !== 0) return '';
   return String(str)
     .replace(/&/g,'&amp;')

@@ -151,6 +151,11 @@ def _cabecalho_cache(response):
     if caminho.startswith("/static/") and response.status_code == 200:
         if request.args.get("v"):
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        elif caminho.startswith("/static/js/") and caminho.endswith(".js"):
+            # Módulos ES importam uns aos outros SEM ?v=. Se ficassem em cache por 1 h, depois de uma
+            # atualização o navegador poderia misturar um módulo velho com um novo. "no-cache" = confere
+            # a cada carga (304 quando não mudou), então nunca fica desatualizado.
+            response.headers["Cache-Control"] = "no-cache"
         elif caminho.startswith("/static/fonts/"):
             response.headers["Cache-Control"] = "public, max-age=2592000"       # 30 dias
         else:

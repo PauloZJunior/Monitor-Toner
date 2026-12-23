@@ -1,4 +1,13 @@
-// main.js — Inicialização da aplicação
+// main.js — Ponto de entrada: a página carrega só este arquivo e ele puxa os demais por import.
+
+import './theme.js';     // aplica o tema salvo
+import './events.js';    // liga todos os botões e campos
+
+import { carregarDados } from './api.js';
+import { verificarAuth } from './auth.js';
+import { carregarPrefs } from './filters.js';
+import { iniciarPainelExtras } from './painel.js';
+import { renderizar } from './render.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   carregarPrefs();                       // filtros e ordenação da última visita

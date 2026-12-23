@@ -3,7 +3,13 @@
 // ── Título e ícone da aba ────────────────────────────────────
 // "(3) Monitor de Toner" = 3 impressoras críticas/baixas; o ícone ganha uma bolinha
 // vermelha (críticas) ou laranja (só baixas). Dá para perceber o problema sem abrir a aba.
-const TITULO_BASE = 'Monitor de Toner';
+
+import { carregarDados } from './api.js';
+import { ordenarLista } from './filters.js';
+import { criarCard, renderizar } from './render.js';
+import { estado } from './state.js';
+
+export const TITULO_BASE = 'Monitor de Toner';
 
 function _iconeSvg(cor) {
   const badge = cor ? `<circle cx="50" cy="14" r="12" fill="${cor}" stroke="#fff" stroke-width="3"/>` : '';
@@ -20,7 +26,7 @@ function _iconeSvg(cor) {
     '<circle cx="46" cy="31" r="3" fill="#1e4fd8"/>' + badge + '</svg>');
 }
 
-function atualizarTituloAba(resumo) {
+export function atualizarTituloAba(resumo) {
   if (!resumo) return;
   const crit = resumo.criticas || 0, baixas = resumo.baixas || 0;
   const n = crit + baixas;
@@ -30,11 +36,11 @@ function atualizarTituloAba(resumo) {
 }
 
 // ── Aba escondida: não consulta; ao voltar, atualiza se estiver velho ──
-const ATUALIZAR_AO_VOLTAR_SEG = 30;
+export const ATUALIZAR_AO_VOLTAR_SEG = 30;
 
 function _aoMudarVisibilidade() {
   if (document.hidden) return;
-  if (ultimaCarga && (Date.now() - ultimaCarga) / 1000 > ATUALIZAR_AO_VOLTAR_SEG) {
+  if (estado.ultimaCarga && (Date.now() - estado.ultimaCarga) / 1000 > ATUALIZAR_AO_VOLTAR_SEG) {
     carregarDados();
   }
 }
@@ -44,11 +50,11 @@ function _aoMudarVisibilidade() {
 // dispostos em grade e reduzidos/ampliados para caber na tela (a tela inteira é
 // reaproveitada: o cálculo testa todas as combinações de colunas × linhas).
 // Entra pelo botão ou abrindo /?tv=1 ; sai com Esc ou clicando de novo no botão.
-const TV_BASE_W = 300, TV_BASE_H = 150;   // tamanho "de projeto" de um cartão, em px
-const TV_GAP = 8, TV_ESCALA_MAX = 1.8;    // espaço entre cartões; limite de ampliação (poucas impressoras)
+export const TV_BASE_W = 300, TV_BASE_H = 150;   // tamanho "de projeto" de um cartão, em px
+export const TV_GAP = 8, TV_ESCALA_MAX = 1.8;    // espaço entre cartões; limite de ampliação (poucas impressoras)
 
 // Escolhe colunas × linhas que dão a MAIOR escala para n cartões em W × H.
-function calcularGradeTV(n, W, H, gap = TV_GAP, bw = TV_BASE_W, bh = TV_BASE_H, maxS = TV_ESCALA_MAX) {
+export function calcularGradeTV(n, W, H, gap = TV_GAP, bw = TV_BASE_W, bh = TV_BASE_H, maxS = TV_ESCALA_MAX) {
   if (!n || W <= 0 || H <= 0) return null;
   let melhor = null;
   for (let cols = 1; cols <= n; cols++) {
@@ -64,9 +70,9 @@ function calcularGradeTV(n, W, H, gap = TV_GAP, bw = TV_BASE_W, bh = TV_BASE_H, 
   return melhor;
 }
 
-function ajustarGradeTV() {
+export function ajustarGradeTV() {
   const grid = document.getElementById('grid');
-  if (!modoTV || !grid) return;
+  if (!estado.modoTV || !grid) return;
   const n = grid.querySelectorAll('.tv-cell').length;
   if (!n) { grid.removeAttribute('style'); return; }
   const cs = getComputedStyle(grid);
@@ -85,8 +91,8 @@ function ajustarGradeTV() {
   grid.style.setProperty('--tv-bh', `${g.ch / g.s}px`);
 }
 
-function renderizarTV(grid) {
-  const lista = ordenarLista(todosOsDados, 'gravidade');      // mais urgentes primeiro
+export function renderizarTV(grid) {
+  const lista = ordenarLista(estado.todosOsDados, 'gravidade');      // mais urgentes primeiro
   if (!lista.length) {
     grid.removeAttribute('style');
     grid.innerHTML = '<div class="tv-ok">Nenhuma impressora cadastrada</div>';
@@ -96,34 +102,34 @@ function renderizarTV(grid) {
   ajustarGradeTV();
 }
 
-function alternarModoTV(forcar) {
-  modoTV = (typeof forcar === 'boolean') ? forcar : !modoTV;
-  if (!modoTV) { const g = document.getElementById('grid'); if (g) g.removeAttribute('style'); }
-  document.body.classList.toggle('modo-tv', modoTV);
+export function alternarModoTV(forcar) {
+  estado.modoTV = (typeof forcar === 'boolean') ? forcar : !estado.modoTV;
+  if (!estado.modoTV) { const g = document.getElementById('grid'); if (g) g.removeAttribute('style'); }
+  document.body.classList.toggle('modo-tv', estado.modoTV);
   const btn = document.getElementById('btnTV');
-  if (btn) btn.setAttribute('aria-pressed', String(modoTV));
+  if (btn) btn.setAttribute('aria-pressed', String(estado.modoTV));
   try {
-    if (modoTV && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+    if (estado.modoTV && !document.fullscreenElement && document.documentElement.requestFullscreen) {
       document.documentElement.requestFullscreen().catch(() => {});
-    } else if (!modoTV && document.fullscreenElement) {
+    } else if (!estado.modoTV && document.fullscreenElement) {
       document.exitFullscreen().catch(() => {});
     }
   } catch (_) {}
   renderizar();
 }
 
-function iniciarPainelExtras() {
+export function iniciarPainelExtras() {
   document.addEventListener('visibilitychange', _aoMudarVisibilidade);
   let _rt; window.addEventListener('resize', () => { clearTimeout(_rt); _rt = setTimeout(ajustarGradeTV, 120); });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && modoTV) alternarModoTV(false);
+    if (e.key === 'Escape' && estado.modoTV) alternarModoTV(false);
   });
   // Sair da tela cheia pelo navegador (F11/Esc) também sai do modo TV
   document.addEventListener('fullscreenchange', () => {
-    if (!document.fullscreenElement && modoTV) alternarModoTV(false);
+    if (!document.fullscreenElement && estado.modoTV) alternarModoTV(false);
   });
   if (new URLSearchParams(location.search).get('tv') === '1') {
-    modoTV = true;                       // sem fullscreen automático: o navegador exige um clique
+    estado.modoTV = true;                       // sem fullscreen automático: o navegador exige um clique
     document.body.classList.add('modo-tv');
     const btn = document.getElementById('btnTV');
     if (btn) btn.setAttribute('aria-pressed', 'true');

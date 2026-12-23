@@ -6,52 +6,18 @@ Botões criados pelo JS (cartões, lista do gerenciador, tela de erro) e texto v
 * modelo/série/MAC/rótulo de tinta vêm da própria impressora por SNMP: nunca podem virar HTML;
 * um único ouvinte no document despacha o clique para a função certa.
 """
-import json
 import os
 import re
-import shutil
-import subprocess
-import textwrap
 
-import pytest
+from tests.jsmod import JS, RAIZ, precisa_node, rodar as _rodar
 
-RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-JS = os.path.join(RAIZ, "static", "js")
-pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js não instalado")
+pytestmark = precisa_node
 
 NOME_HOSTIL = """Sala "A" <b>x</b> O'Brien \\ & fim"""
 
 
 def rodar(corpo, dados=None):
-    codigo = textwrap.dedent("""
-        const vm = require('vm'), fs = require('fs'), path = require('path');
-        const ouvintes = {}, chamadas = [];
-        const ctx = vm.createContext({
-          DADOS: %(dados)s,
-          console, setTimeout, localStorage:{getItem:()=>null,setItem(){}},
-          document:{ title:'', addEventListener:(t,f)=>{ ouvintes[t]=f }, getElementById:()=>null, querySelector:()=>({}) },
-          location:{search:''}, URLSearchParams, encodeURIComponent,
-        });
-        // funções dos outros arquivos: só registram a chamada
-        vm.runInContext(`
-          function abrirHistorico(...a){ __c.push(['historico',...a]) }
-          function editarImpressora(...a){ __c.push(['editar',...a]) }
-          function confirmarExclusao(...a){ __c.push(['excluir',...a]) }
-          function carregarDados(...a){ __c.push(['recarregar',...a]) }
-          function ordenarLista(l){return l}
-        `, Object.assign(ctx, {__c: chamadas}));
-        for (const f of ['state.js','render.js','events.js'])
-          vm.runInContext(fs.readFileSync(path.join(%(js)r, f), 'utf8'), ctx, {filename: f});
-        // elemento de teste com closest() e dataset, como o DOM de verdade
-        const botao = (dataset) => ({ closest: s => (s === '[data-acao]' ? {dataset} : null) });
-        const clicar = (dataset) => ouvintes.click({ target: botao(dataset) });
-        const run = c => vm.runInContext(c, ctx);
-        const out = vm.runInContext('(' + %(corpo)s + ')', ctx)(run, clicar, chamadas, ouvintes);
-        console.log(JSON.stringify(out));
-    """ % {"js": JS, "corpo": json.dumps(corpo), "dados": json.dumps(dados)})
-    r = subprocess.run(["node", "-e", codigo], capture_output=True, text=True, timeout=30)
-    assert r.returncode == 0, r.stderr
-    return json.loads(r.stdout.strip().splitlines()[-1])
+    return _rodar(corpo, dados)
 
 
 def card(**extra):
@@ -88,17 +54,23 @@ def test_cartao_sem_dados_continua_mostrando_traco():
 
 
 def test_clique_e_despachado_para_a_funcao_certa_com_o_nome_original():
-    chamadas = rodar("""(run, clicar, chamadas)=>{
-        clicar({acao:'historico', id:'7', nome:'Sala "A"'});
-        clicar({acao:'editar', id:'7'});
-        clicar({acao:'excluir', id:'7', nome:"O'Brien"});
-        clicar({acao:'recarregar'});
-        return chamadas }""")
-    assert chamadas == [["historico", 7, 'Sala "A"'], ["editar", 7], ["excluir", 7, "O'Brien"], ["recarregar"]]
+    # os módulos são os de verdade: o efeito de cada botão aparece no DOM, no estado e nas chamadas de rede
+    r = rodar("""(run, c)=>{
+        estado._isAutenticado = true;
+        c.clicar({acao:'historico', id:'7', nome:'Sala "A"'});
+        const hist = [c.els.histTitle.textContent, estado._histImpId];
+        c.clicar({acao:'editar', id:'7'});
+        c.clicar({acao:'excluir', id:'7', nome:"O'Brien"});
+        const excl = [estado._idParaExcluir, c.els.confirmMsg.textContent];
+        c.clicar({acao:'recarregar'});
+        return [hist, excl, c.chamadas.map(x => x[1])] }""")
+    assert r[0] == ["📊 Sala \"A\"", 7]
+    assert r[1] == [7, 'Remover "O\'Brien" permanentemente?']
+    assert r[2][0].startswith("/historico/impressoras/7") and "/gerenciar/impressoras/7" in r[2] and r[2][-1] == "/api/impressoras"
 
 
 def test_clique_fora_de_botao_e_ignorado():
-    assert rodar("(run, clicar, chamadas, ouv)=>{ ouv.click({target:{closest:()=>null}}); ouv.click({target:null}); return chamadas }") == []
+    assert rodar("(run, c)=>{ c.ouvintes.click({target:{closest:()=>null}}); c.ouvintes.click({target:null}); return c.chamadas }") == []
 
 
 def test_nenhum_onclick_nos_arquivos_js_nem_no_html():

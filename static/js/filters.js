@@ -1,42 +1,45 @@
 // filters.js — Filtros, ordenação e busca (com preferências lembradas entre visitas)
 
-const PREFS_KEY = 'prefsPainel';
+import { renderizar } from './render.js';
+import { esc, estado } from './state.js';
 
-function salvarPrefs() {
+export const PREFS_KEY = 'prefsPainel';
+
+export function salvarPrefs() {
   try {
     localStorage.setItem(PREFS_KEY, JSON.stringify({
-      status: filtroStatus, empresa: filtroEmpresa, tipo: filtroTipo, ordem: ordenacao,
+      status: estado.filtroStatus, empresa: estado.filtroEmpresa, tipo: estado.filtroTipo, ordem: estado.ordenacao,
     }));
   } catch (_) {}
 }
 
 // Lê o que foi escolhido da última vez e ajusta os controles da tela.
-function carregarPrefs() {
+export function carregarPrefs() {
   let p = {};
   try { p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {}; } catch (_) {}
-  filtroStatus  = p.status  || 'todos';
-  filtroEmpresa = p.empresa || null;
-  filtroTipo    = p.tipo    || null;
-  ordenacao     = p.ordem   || 'padrao';
+  estado.filtroStatus  = p.status  || 'todos';
+  estado.filtroEmpresa = p.empresa || null;
+  estado.filtroTipo    = p.tipo    || null;
+  estado.ordenacao     = p.ordem   || 'padrao';
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
-  set('selStatus', filtroStatus);
-  set('selTipo',   filtroTipo || '');
-  set('selOrdem',  ordenacao);
+  set('selStatus', estado.filtroStatus);
+  set('selTipo',   estado.filtroTipo || '');
+  set('selOrdem',  estado.ordenacao);
   // selEmpresa só tem opções depois que os dados chegam (ver popularEmpresas)
 }
 
-function filtrarStatus(v)  { filtroStatus  = v;         salvarPrefs(); renderizar(); }
-function filtrarEmpresa(v) { filtroEmpresa = v || null; salvarPrefs(); renderizar(); }
-function filtrarTipo(v)    { filtroTipo    = v || null; salvarPrefs(); renderizar(); }
-function ordenarPor(v)     { ordenacao     = v || 'padrao'; salvarPrefs(); renderizar(); }
+export function filtrarStatus(v)  { estado.filtroStatus  = v;         salvarPrefs(); renderizar(); }
+export function filtrarEmpresa(v) { estado.filtroEmpresa = v || null; salvarPrefs(); renderizar(); }
+export function filtrarTipo(v)    { estado.filtroTipo    = v || null; salvarPrefs(); renderizar(); }
+export function ordenarPor(v)     { estado.ordenacao     = v || 'padrao'; salvarPrefs(); renderizar(); }
 
-function popularEmpresas(dados) {
+export function popularEmpresas(dados) {
   const empresas = [...new Set(dados.map(d => d.empresa).filter(Boolean))].sort();
   // empresa salva que não existe mais não pode deixar o painel vazio sem explicação
-  if (filtroEmpresa && !empresas.includes(filtroEmpresa)) { filtroEmpresa = null; salvarPrefs(); }
+  if (estado.filtroEmpresa && !empresas.includes(estado.filtroEmpresa)) { estado.filtroEmpresa = null; salvarPrefs(); }
   const sel = document.getElementById('selEmpresa');
   sel.innerHTML = '<option value="">Todas</option>' +
-    empresas.map(e => `<option value="${esc(e)}" ${filtroEmpresa===e?'selected':''}>${esc(e)}</option>`).join('');
+    empresas.map(e => `<option value="${esc(e)}" ${estado.filtroEmpresa===e?'selected':''}>${esc(e)}</option>`).join('');
 }
 
 // ── Ordenação ──────────────────────────────────────────────
@@ -46,7 +49,7 @@ const _cmp = (a, b) => _txt(a).localeCompare(_txt(b), 'pt-BR', { sensitivity: 'b
 // toner: quem não tem leitura vai sempre para o fim, qualquer que seja o sentido
 const _pct = (d, vazio) => (d.percentual === null || d.percentual === undefined) ? vazio : d.percentual;
 
-function ordenarLista(lista, modo) {
+export function ordenarLista(lista, modo) {
   const l = lista.slice();            // não mexe na ordem original dos dados
   switch (modo) {
     case 'gravidade':

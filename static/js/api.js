@@ -1,6 +1,12 @@
 // api.js — Chamadas fetch para o servidor
 
-async function carregarDados(forcar = false) {
+import { definirUsuario, exigirAuth } from './auth.js';
+import { popularEmpresas } from './filters.js';
+import { atualizarTituloAba } from './painel.js';
+import { renderizar } from './render.js';
+import { esc, estado } from './state.js';
+
+export async function carregarDados(forcar = false) {
   document.getElementById('btnRefresh').classList.add('loading');
   document.getElementById('loadingOverlay').classList.remove('hidden');
   try {
@@ -17,19 +23,19 @@ async function carregarDados(forcar = false) {
     }
     const data = await res.json();
     if (!data.impressoras) throw new Error('Resposta inválida do servidor');
-    todosOsDados = data.impressoras;
+    estado.todosOsDados = data.impressoras;
     document.getElementById('s-total').textContent   = data.resumo.total;
     document.getElementById('s-online').textContent  = data.resumo.online;
     document.getElementById('s-critico').textContent = data.resumo.criticas + data.resumo.baixas;
     document.getElementById('s-offline').textContent = data.resumo.offline;
     document.getElementById('lastUpdate').textContent = data.atualizado_em;
-    ultimaCarga = Date.now();
-    popularEmpresas(todosOsDados);
+    estado.ultimaCarga = Date.now();
+    popularEmpresas(estado.todosOsDados);
     renderizar();
     atualizarTituloAba(data.resumo);
-    clearInterval(countdownTimer);
+    clearInterval(estado.countdownTimer);
     // próximo refresh logo depois da próxima varredura do servidor
-    countdown = Math.max(15, (data.intervalo_varredura || 300) - (data.idade_segundos || 0) + 5);
+    estado.countdown = Math.max(15, (data.intervalo_varredura || 300) - (data.idade_segundos || 0) + 5);
     iniciarCountdown();
   } catch(e) {
     console.error('Erro ao carregar dados:', e);
@@ -47,13 +53,13 @@ async function carregarDados(forcar = false) {
   }
 }
 
-function iniciarCountdown() {
-  countdownTimer = setInterval(() => {
+export function iniciarCountdown() {
+  estado.countdownTimer = setInterval(() => {
     if (document.hidden) return;      // aba escondida: não conta nem consulta (volta em painel.js)
-    countdown--;
-    const m = Math.floor(countdown / 60);
-    const s = String(countdown % 60).padStart(2, '0');
+    estado.countdown--;
+    const m = Math.floor(estado.countdown / 60);
+    const s = String(estado.countdown % 60).padStart(2, '0');
     document.getElementById('nextRefresh').textContent = `Próxima atualização em ${m}:${s}`;
-    if (countdown <= 0) { clearInterval(countdownTimer); carregarDados(); }
+    if (estado.countdown <= 0) { clearInterval(estado.countdownTimer); carregarDados(); }
   }, 1000);
 }

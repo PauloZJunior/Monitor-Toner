@@ -6,7 +6,6 @@ import sqlite3
 import time
 
 import pytest
-from flask import Flask
 
 import config
 import database

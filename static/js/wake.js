@@ -1,6 +1,8 @@
 // wake.js — Despertar impressoras em standby
 
-async function despertarTodas() {
+import { carregarDados } from './api.js';
+
+export async function despertarTodas() {
   const btn   = document.getElementById('btnWake');
   const toast = document.getElementById('wakeToast');
   btn.classList.add('loading');

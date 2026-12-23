@@ -9,6 +9,17 @@
  * ─────────────────────────────────────────────────────────────
  */
 
+import { carregarDados } from './api.js';
+import { confirmarSenha, fazerLogout, toggleSenha } from './auth.js';
+import { abrirGerenciador, cancelarForm, confirmarExclusao, editarImpressora, fecharConfirm, fecharModal, fecharSeClicouFora, mudarTab, salvarImpressora } from './crud.js';
+import { filtrarEmpresa, filtrarStatus, filtrarTipo, ordenarPor } from './filters.js';
+import { abrirHistorico, fecharHistorico, mudarDias } from './historico.js';
+import { abrirNotificacoes, fecharNotificacoes, salvarNotificacoes, testarEmail, testarWebhook, toggleEmailFields } from './notificacao.js';
+import { alternarModoTV } from './painel.js';
+import { alternarTema } from './theme.js';
+import { abrirTrocaSenha, abrirUsuarios, alternarBloqueioUsuario, criarUsuario, excluirUsuario, fecharTrocaSenha, fecharUsuarios, mudarPapelUsuario, salvarSenha } from './usuarios.js';
+import { despertarTodas } from './wake.js';
+
 document.addEventListener('DOMContentLoaded', function () {
 
   /* ══════════════════════════════════════════

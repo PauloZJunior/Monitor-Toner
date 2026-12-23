@@ -1,29 +1,31 @@
 // historico.js — Modal de histórico de toner com gráfico
 
-function abrirHistorico(id, nome) {
-  _histImpId = id;
-  _histDias  = 7;
+import { estado } from './state.js';
+
+export function abrirHistorico(id, nome) {
+  estado._histImpId = id;
+  estado._histDias  = 7;
   document.getElementById('histTitle').textContent = `📊 ${nome}`;
   document.getElementById('histModalBackdrop').classList.remove('hidden');
   document.querySelectorAll('.dias-btn').forEach((b, i) => b.classList.toggle('active', i===0));
   carregarHistorico();
 }
 
-function fecharHistorico() {
+export function fecharHistorico() {
   document.getElementById('histModalBackdrop').classList.add('hidden');
-  if (_histChart) { _histChart.destroy(); _histChart = null; }
+  if (estado._histChart) { estado._histChart.destroy(); estado._histChart = null; }
 }
 
-function mudarDias(dias, btn) {
-  _histDias = dias;
+export function mudarDias(dias, btn) {
+  estado._histDias = dias;
   document.querySelectorAll('.dias-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
   carregarHistorico();
 }
 
-async function carregarHistorico() {
+export async function carregarHistorico() {
   try {
-    const res  = await fetch(`/historico/impressoras/${_histImpId}?dias=${_histDias}`);
+    const res  = await fetch(`/historico/impressoras/${estado._histImpId}?dias=${estado._histDias}`);
     const data = await res.json();
     const leituras = (data.leituras || []).filter(l => l.percentual !== null).reverse();
 
@@ -49,9 +51,9 @@ async function carregarHistorico() {
     const gridCol  = isDark ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.08)';
     const textCol  = isDark ? '#6b7f94' : '#4a6080';
 
-    if (_histChart) _histChart.destroy();
+    if (estado._histChart) estado._histChart.destroy();
 
-    _histChart = new Chart(document.getElementById('histChart'), {
+    estado._histChart = new Chart(document.getElementById('histChart'), {
       type: 'line',
       data: {
         labels,
