@@ -16,3 +16,5 @@ pytest.ini
 .pytest_cache/
 *.patch
 docker-compose*.yml
+scripts/
+impressoras.exemplo.json

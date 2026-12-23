@@ -123,3 +123,11 @@ def test_impressora_offline_conhecida_e_testada_rapido(ambiente):
     t = time.monotonic()
     cli.get("/api/impressoras?forcar=1")
     assert time.monotonic() - t < 1.2           # timeout curto (0,4 s) e sem retry
+
+
+def test_csv_nao_vira_formula_no_excel(ambiente):
+    from routes.api import _celula_csv
+    assert _celula_csv("=HYPERLINK(\"http://x\")") == "'=HYPERLINK(\"http://x\")"
+    assert _celula_csv("@SUM(A1)") == "'@SUM(A1)" and _celula_csv("-1+1") == "'-1+1"
+    assert _celula_csv("+cmd") == "'+cmd" and _celula_csv("\tx") == "'\tx"
+    assert _celula_csv("Sala 1") == "Sala 1" and _celula_csv("") == "" and _celula_csv(15) == 15

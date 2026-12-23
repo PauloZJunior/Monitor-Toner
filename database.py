@@ -207,13 +207,32 @@ def salvar_dados_descobertos(lote):
 
 
 def importar_json(caminho_json):
+    """
+    Importa um impressoras.json antigo (só usado com o banco vazio).
+    Devolve quantas entraram. Arquivo ausente → 0. JSON inválido → ValueError com a posição
+    do erro. Linhas em branco, de exemplo ("EXAMPLE") ou sem nome/IP são ignoradas.
+    """
     import json
     if not os.path.exists(caminho_json):
         return 0
-    with open(caminho_json,"r",encoding="utf-8") as f:
-        impressoras = json.load(f)
+    try:
+        with open(caminho_json, "r", encoding="utf-8") as f:
+            impressoras = json.load(f)
+    except json.JSONDecodeError as e:
+        raise ValueError(f"{os.path.basename(caminho_json)} não é um JSON válido: {e}") from e
+    if not isinstance(impressoras, list):
+        raise ValueError(f"{os.path.basename(caminho_json)} deveria ser uma lista de impressoras")
     n = 0
     for imp in impressoras:
+        if not isinstance(imp, dict):
+            continue
+        imp = {k: ("" if v is None else str(v)) for k, v in imp.items()}
+        if "serie" in imp and not imp.get("serial"):          # nome do campo no formato antigo
+            imp["serial"] = imp["serie"]
+        if not imp.get("nome", "").strip() or not imp.get("ip", "").strip():
+            continue
+        if any(v.strip().upper() == "EXAMPLE" for v in imp.values()):
+            continue
         try:
             criar_impressora(imp)
             n += 1

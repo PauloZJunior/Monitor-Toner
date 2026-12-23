@@ -164,3 +164,21 @@ document.addEventListener('DOMContentLoaded', function () {
   if (btnSalvarNotificacoes) btnSalvarNotificacoes.addEventListener('click', salvarNotificacoes);
 
 });
+
+/* ══════════════════════════════════════════
+   BOTÕES CRIADOS PELO JS (cartões, lista do gerenciador, tela de erro)
+   Um único ouvinte no document, guiado por data-acao. Os dados vão em atributos
+   data-* (escapados com esc()), nunca dentro de um onclick="..." — assim um nome
+   com aspas ou barra invertida não quebra o botão e o CSP dispensa 'unsafe-inline'.
+══════════════════════════════════════════ */
+document.addEventListener('click', function (e) {
+  const el = e.target && e.target.closest ? e.target.closest('[data-acao]') : null;
+  if (!el) return;
+  const id = Number(el.dataset.id);
+  switch (el.dataset.acao) {
+    case 'historico':  abrirHistorico(id, el.dataset.nome || ''); break;
+    case 'editar':     editarImpressora(id); break;
+    case 'excluir':    confirmarExclusao(id, el.dataset.nome || ''); break;
+    case 'recarregar': carregarDados(); break;
+  }
+});

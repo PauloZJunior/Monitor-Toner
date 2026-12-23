@@ -1,0 +1,24 @@
+[
+    {
+        "nome": "Recepcao",
+        "ip": "192.168.0.10",
+        "modelo": "HP LaserJet Pro M404",
+        "tipo": "toner",
+        "serial": "",
+        "mac": "",
+        "setor": "Recepcao",
+        "community": "public",
+        "empresa": "Minha Empresa"
+    },
+    {
+        "nome": "Etiquetas Expedicao",
+        "ip": "192.168.0.11",
+        "modelo": "Zebra ZT230",
+        "tipo": "etiqueta",
+        "serial": "",
+        "mac": "",
+        "setor": "Expedicao",
+        "community": "public",
+        "empresa": "Minha Empresa"
+    }
+]

@@ -206,3 +206,11 @@ def test_json_legado_nao_recria_impressoras_apagadas(app_cli, monkeypatch, tmp_p
             os.remove(json_path)
         if os.path.exists(json_path + ".migrado"):
             os.remove(json_path + ".migrado")
+
+
+def test_csp_nao_permite_script_inline():
+    import app as app_mod
+    r = app_mod.app.test_client().get("/healthz")
+    csp = r.headers["Content-Security-Policy"]
+    script = [d for d in csp.split(";") if d.strip().startswith("script-src")][0]
+    assert "'unsafe-inline'" not in script and "'self'" in script

@@ -94,6 +94,17 @@ def despertar_todas():
                     "falhas":len(resultados)-acordaram,"detalhes":resultados})
 
 
+def _celula_csv(valor):
+    """
+    Texto que começa com = + - @ (ou tab/CR) vira FÓRMULA no Excel. Modelo e série agora vêm
+    da própria impressora (SNMP), então não dá para confiar neles: um apóstrofo na frente
+    faz o Excel tratar como texto.
+    """
+    if isinstance(valor, str) and valor[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + valor
+    return valor
+
+
 @api_bp.route("/exportar/csv")
 def exportar_csv():
     """
@@ -115,13 +126,13 @@ def exportar_csv():
                      "Status","Toner (%)","Tempo Resp. (ms)","Últ. Atualização"])
     for d in dados:
         pct = d.get("percentual")
-        writer.writerow([
+        writer.writerow([_celula_csv(c) for c in (
             d.get("nome",""), d.get("ip",""), d.get("modelo",""),
             d.get("tipo","toner"), d.get("setor",""), d.get("empresa",""),
             d.get("status",""), "" if pct is None else pct,
             "" if d.get("tempo_resposta") is None else d["tempo_resposta"],
             d.get("ultima_atualizacao",""),
-        ])
+        )])
 
     nome_arquivo = f"monitor_toner_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
     return Response(

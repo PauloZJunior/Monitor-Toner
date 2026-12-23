@@ -45,7 +45,7 @@ function criarCard(d) {
   } else if (d.tintas && d.tintas.length > 0) {
     tonerHtml = `<div class="ink-section"><div class="ink-title">Nível de Tinta</div>` +
       d.tintas.map(t => `<div class="ink-row">
-        <span class="ink-label">${t.label}</span>
+        <span class="ink-label">${esc(t.label)}</span>
         <div class="ink-track"><div class="ink-fill" style="width:${t.pct}%;background:${t.hex}"></div></div>
         <span class="ink-pct ${t.pct<=10?'low':t.pct<=25?'warn':''}">${t.pct}%</span>
       </div>`).join('') + `</div>`;
@@ -79,7 +79,7 @@ function criarCard(d) {
     <div class="sparkline-wrap">
       <div class="sparkline-lbl"><span>Histórico</span><span>${d.sparkline.length} leituras</span></div>
       <canvas class="sparkline" id="sp_${d.id}" width="280" height="32"
-        onclick="abrirHistorico(${d.id},'${(d.nome||'').replace(/'/g,"\\'")}','${(d.modelo||'').replace(/'/g,"\\'")}')"
+        data-acao="historico" data-id="${Number(d.id)}" data-nome="${esc(d.nome)}"
         style="cursor:pointer" title="Clique para ver histórico completo"></canvas>
     </div>` : '';
 
@@ -99,13 +99,13 @@ function criarCard(d) {
         ${isEtiqueta?'<span class="badge" style="background:var(--accent-dim);color:var(--accent);margin-bottom:.2rem">🏷️ Etiqueta</span>':''}
         <span class="badge badge-${st}">${lbl}</span>
         ${d.id?`<div class="card-actions">
-          <button class="card-btn edit" onclick="editarImpressora(${d.id})" title="Editar">
+          <button class="card-btn edit" data-acao="editar" data-id="${Number(d.id)}" title="Editar">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
               <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
             </svg>
           </button>
-          <button class="card-btn del" onclick="confirmarExclusao(${d.id},'${(d.nome||'').replace(/'/g,"\\'")}')" title="Excluir">
+          <button class="card-btn del" data-acao="excluir" data-id="${Number(d.id)}" data-nome="${esc(d.nome)}" title="Excluir">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="3 6 5 6 21 6"/>
               <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
@@ -121,15 +121,15 @@ function criarCard(d) {
     <div class="card-meta">
       <div class="meta-item">
         <span class="meta-lbl">Nº Série</span>
-        <span class="meta-val ${d.serial?'':'empty'}">${d.serial||'—'}</span>
+        <span class="meta-val ${d.serial?'':'empty'}">${esc(d.serial)||'—'}</span>
       </div>
       <div class="meta-item">
         <span class="meta-lbl">MAC</span>
-        <span class="meta-val ${d.mac?'':'empty'}">${d.mac||'—'}</span>
+        <span class="meta-val ${d.mac?'':'empty'}">${esc(d.mac)||'—'}</span>
       </div>
     </div>
     <div class="card-footer">
-      <span class="card-model">${d.modelo||'—'}</span>
+      <span class="card-model">${esc(d.modelo)||'—'}</span>
       ${d.setor?`<span class="card-setor">${esc(d.setor)}</span>`:''}
     </div>
   </div>`;

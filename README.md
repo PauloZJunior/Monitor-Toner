@@ -50,6 +50,7 @@ Monitor-Toner/
 ├── app.py                    # Ponto de entrada Flask
 ├── config.py                 # Configurações, OIDs SNMP, constantes
 ├── database.py                # Acesso ao SQLite (impressoras, histórico, notificações)
+├── impressoras.exemplo.json     # Modelo para importar impressoras de uma vez (copie para impressoras.json)
 ├── snmp_raw.py                 # Cliente SNMP v1/v2c via UDP puro
 ├── modules/
 │   ├── toner.py               # Leitura de toner/tinta por fabricante
