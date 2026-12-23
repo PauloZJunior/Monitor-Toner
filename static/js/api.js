@@ -31,8 +31,8 @@ async function carregarDados(forcar = false) {
     document.getElementById('grid').innerHTML =
       `<div class="empty-state">
         ❌ Erro ao conectar com o servidor.<br>
-        <span style="font-size:.75rem;color:var(--text3);font-family:monospace">${e.message}</span><br>
-        <button class="btn btn-ghost" style="margin-top:1rem" onclick="carregarDados()">
+        <span style="font-size:.75rem;color:var(--text3);font-family:monospace">${esc(e.message)}</span><br>
+        <button class="btn btn-ghost" style="margin-top:1rem" data-acao="recarregar">
           Tentar novamente
         </button>
       </div>`;

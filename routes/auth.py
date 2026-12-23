@@ -5,6 +5,7 @@ Blueprint: /auth
 Apenas as operações de escrita (POST, PUT, DELETE) exigem autenticação.
 A visualização do dashboard é sempre pública.
 """
+import threading
 import time
 import bcrypt
 from datetime import datetime, timedelta
@@ -17,8 +18,28 @@ _tentativas_login: dict = {}  # {ip: [timestamp, ...]}
 MAX_TENTATIVAS = 5
 JANELA_SEGUNDOS = 300   # 5 minutos
 DELAY_FALHA     = 1.5   # segundos de espera em cada falha
+# O servidor tem poucas threads (gthread). Só algumas podem ficar "dormindo" no atraso ao mesmo
+# tempo; as demais falhas respondem na hora (o limite de 5 tentativas por IP continua valendo).
+_vagas_de_espera = threading.BoundedSemaphore(2)
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
+
+
+def _esperar_apos_falha():
+    """Atraso anti-força-bruta, sem deixar o servidor inteiro preso dormindo."""
+    if DELAY_FALHA <= 0 or not _vagas_de_espera.acquire(blocking=False):
+        return
+    try:
+        time.sleep(DELAY_FALHA)
+    finally:
+        _vagas_de_espera.release()
+
+
+def _limpar_ips_antigos(agora):
+    """Esquece IPs cujas tentativas já saíram da janela (o dicionário não cresce para sempre)."""
+    for ip in [i for i, ts in _tentativas_login.items()
+               if not ts or agora - ts[-1] >= JANELA_SEGUNDOS]:
+        _tentativas_login.pop(ip, None)
 
 
 # ─── DECORATOR ───────────────────────────────────────
@@ -66,6 +87,7 @@ def login():
     agora = time.time()
 
     # Rate limiting — limpa tentativas antigas
+    _limpar_ips_antigos(agora)
     tentativas = _tentativas_login.get(ip, [])
     tentativas = [t for t in tentativas if agora - t < JANELA_SEGUNDOS]
 
@@ -92,7 +114,7 @@ def login():
         # Registra tentativa falha e aplica delay
         tentativas.append(agora)
         _tentativas_login[ip] = tentativas
-        time.sleep(DELAY_FALHA)
+        _esperar_apos_falha()
         restantes = MAX_TENTATIVAS - len(tentativas)
         return jsonify({
             "erro": f"Senha incorreta. {restantes} tentativa(s) restante(s)."

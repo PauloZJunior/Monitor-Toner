@@ -57,15 +57,14 @@ async function carregarLista() {
         </div>
         <div class="pr-actions">
           <button class="btn btn-ghost" style="font-size:.72rem;padding:.28rem .6rem"
-                  onclick="editarImpressora(${imp.id})">
+                  data-acao="editar" data-id="${Number(imp.id)}">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
               <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
             </svg> Editar
           </button>
           <button class="btn btn-danger" style="font-size:.72rem;padding:.28rem .6rem"
-                  data-nome="${esc(imp.nome)}"
-                  onclick="confirmarExclusao(${Number(imp.id)}, this.dataset.nome)">
+                  data-acao="excluir" data-id="${Number(imp.id)}" data-nome="${esc(imp.nome)}">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="3 6 5 6 21 6"/>
               <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
@@ -74,7 +73,7 @@ async function carregarLista() {
         </div>
       </div>`).join('');
   } catch(e) {
-    list.innerHTML = `<div style="padding:1rem;color:var(--critico);font-size:.8rem">Erro: ${e.message}</div>`;
+    list.innerHTML = `<div style="padding:1rem;color:var(--critico);font-size:.8rem">Erro: ${esc(e.message)}</div>`;
   }
 }
 

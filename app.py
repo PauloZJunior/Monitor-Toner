@@ -83,7 +83,7 @@ def set_security_headers(response):
     """Adiciona headers de segurança HTTP"""
     response.headers['Content-Security-Policy'] = (
         "default-src 'self'; "
-        "script-src 'self' 'unsafe-inline'; "
+        "script-src 'self'; "
         "style-src 'self' 'unsafe-inline'; "
         "font-src 'self'; "
         "img-src 'self' data:; "
@@ -150,7 +150,11 @@ def inicializar():
     # Só importa para um banco VAZIO: com o banco já em uso, o JSON do repositório
     # (que volta a cada deploy) recriaria impressoras que você apagou de propósito.
     if os.path.exists(json_antigo) and not listar_impressoras(apenas_ativas=False):
-        n = importar_json(json_antigo)
+        try:
+            n = importar_json(json_antigo)
+        except ValueError as e:      # arquivo malformado não pode derrubar a inicialização
+            logger.warning(f"Importação do JSON legado ignorada: {e}")
+            n = 0
         if n > 0:
             logger.info(f"Importadas {n} impressoras do JSON para o banco")
             try:

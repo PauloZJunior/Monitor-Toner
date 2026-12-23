@@ -19,8 +19,11 @@ if [ "$(id -u)" = "0" ]; then
         echo "entrypoint: ajustando dono de $DATA_DIR para $APP_UID:$APP_GID"
         chown -R "$APP_UID:$APP_GID" "$DATA_DIR"
     fi
+    # o usuário "app" não tem pasta pessoal: sem isto o Gunicorn tenta criar /root/.gunicorn
+    export HOME="$DATA_DIR"
     exec setpriv --reuid="$APP_UID" --regid="$APP_GID" --clear-groups "$@"
 fi
 
 # Já iniciou sem root (ex.: `user:` no compose): segue direto
+[ -w "${HOME:-/nonexistent}" ] || export HOME="$DATA_DIR"
 exec "$@"
