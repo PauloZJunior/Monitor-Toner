@@ -187,3 +187,19 @@ Ao cadastrar, basta informar **nome, IP e tipo** (A4 ou etiqueta). O **modelo**,
 - **Container sem root:** o entrypoint acerta o dono de `data/` e passa a rodar o Gunicorn como usuário comum (UID 1000).
 - **Sem CDN:** Chart.js e as fontes são servidos pelo próprio painel (funciona sem internet); os arquivos estáticos têm cache de longo prazo, com versão automática.
 - **Modo TV:** botão no cabeçalho ou `/?tv=1` — tela cheia só com o que precisa de atenção. `Esc` sai.
+
+### Deploy automático (GitHub Actions + runner no servidor)
+
+Merge na `main` → o job `testes` roda no GitHub → se passar, o job `deploy` roda **no próprio servidor**
+(runner self-hosted, que busca o trabalho no GitHub: não precisa abrir porta nem SSH) e executa
+`scripts/auto-update.sh`, que sobe exatamente o commit aprovado, espera o container ficar `healthy` e,
+se o build falhar ou o container não ficar saudável, **volta para o commit anterior** e marca o job como falho.
+
+Instalação única do runner (usuário `infra`, que já usa o Docker):
+
+1. GitHub → repositório → **Settings → Actions → Runners → New self-hosted runner** (Linux, x64) e siga os
+   comandos mostrados (download + `./config.sh`). Em *labels* informe `monitor-toner`.
+2. Instalar como serviço: `sudo ./svc.sh install infra && sudo ./svc.sh start`.
+3. Remover o cron antigo (`crontab -e` como `infra`, apagar a linha do `auto-update.sh`).
+
+Disparo manual (refaz o deploy mesmo sem commit novo): aba **Actions → Deploy Monitor Toner → Run workflow**.
