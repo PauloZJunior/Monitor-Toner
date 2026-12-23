@@ -1,7 +1,5 @@
 """Rotas que não podem vazar segredos para quem não fez login + ícone do site."""
 import os
-from datetime import datetime, timedelta
-
 import pytest
 from flask import Flask
 
@@ -10,6 +8,7 @@ from modules import notificacao
 from routes.api import api_bp
 from routes.crud import crud_bp
 from routes.notificacao import notificacao_bp
+from tests.auth_helpers import entrar_como
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -26,35 +25,43 @@ def cli(monkeypatch, tmp_path):
     return app.test_client()
 
 
-def logar(cli):
-    with cli.session_transaction() as s:
-        s["autenticado"] = True
-        s["expira_em"] = (datetime.now() + timedelta(minutes=30)).isoformat()
+def logar(cli, papel="admin"):
+    entrar_como(cli, papel)
 
 
 # ── community SNMP ──
-def test_lista_publica_nao_expoe_community(cli):
+def test_lista_sem_login_e_recusada(cli):
+    assert cli.get("/gerenciar/impressoras").status_code == 401
+
+
+def test_lista_para_visualizador_nao_expoe_community(cli):
+    logar(cli, "visualizador")
     r = cli.get("/gerenciar/impressoras")
     assert r.status_code == 200
     assert "segredo-snmp" not in r.get_data(as_text=True)
     assert "community" not in r.get_json()["impressoras"][0]
 
 
-def test_lista_para_admin_inclui_community(cli):
-    logar(cli)
-    assert cli.get("/gerenciar/impressoras").get_json()["impressoras"][0]["community"] == "segredo-snmp"
+def test_lista_para_editor_e_admin_inclui_community(cli):
+    for papel in ("editor", "admin"):
+        logar(cli, papel)
+        assert cli.get("/gerenciar/impressoras").get_json()["impressoras"][0]["community"] == "segredo-snmp"
 
 
 def test_detalhe_da_impressora_exige_login(cli):
     assert cli.get("/gerenciar/impressoras/1").status_code == 401
-    logar(cli)
+    logar(cli, "visualizador")
+    assert cli.get("/gerenciar/impressoras/1").status_code == 403         # a community é para quem edita
+    logar(cli, "editor")
     assert cli.get("/gerenciar/impressoras/1").get_json()["community"] == "segredo-snmp"
 
 
 # ── configuração de notificações (SMTP/webhook) ──
 def test_config_de_notificacao_exige_login(cli):
     assert cli.get("/notificacao/config").status_code == 401
-    logar(cli)
+    logar(cli, "editor")
+    assert cli.get("/notificacao/config").status_code == 403              # alertas e webhook: só admin
+    logar(cli, "admin")
     assert cli.get("/notificacao/config").status_code == 200
 
 
@@ -62,7 +69,9 @@ def test_salvar_webhook_com_esquema_invalido_e_recusado(cli):
     logar(cli)
     r = cli.post("/notificacao/config", json={"webhook_url": "file:///etc/passwd"})
     assert r.status_code == 400
-    r = cli.post("/notificacao/config", json={"webhook_url": "https://hooks.exemplo.com/x"})
+    r = cli.post("/notificacao/config", json={"webhook_url": "http://169.254.169.254/latest/"})
+    assert r.status_code == 400 and "recusada" in r.get_json()["mensagem"]
+    r = cli.post("/notificacao/config", json={"webhook_url": "https://8.8.8.8/hook"})
     assert r.status_code == 200
 
 
@@ -81,12 +90,15 @@ def test_envio_de_webhook_recusa_url_invalida():
 # ── rotas que disparam trabalho na rede ──
 def test_status_por_ip_exige_login(cli):
     assert cli.get("/api/impressoras/10.0.0.9/status").status_code == 401
+    logar(cli, "visualizador")
+    assert cli.get("/api/impressoras/10.0.0.9/status").status_code == 403
 
 
 def test_despertar_tem_intervalo_minimo(cli, monkeypatch):
     import routes.api as api
     monkeypatch.setattr(api, "_despertar_ultimo", 0.0)
     monkeypatch.setattr(api, "despertar_impressora", lambda imp: {"ip": imp["ip"], "nome": "x", "acordou": True})
+    logar(cli, "editor")
     assert cli.post("/api/despertar").status_code == 200
     r = cli.post("/api/despertar")
     assert r.status_code == 429 and "Aguarde" in r.get_json()["erro"]

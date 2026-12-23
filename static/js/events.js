@@ -103,19 +103,31 @@ document.addEventListener('DOMContentLoaded', function () {
      MODAL DE SENHA (Auth)
   ══════════════════════════════════════════ */
 
-  const authSenha = document.getElementById('authSenha');
-  if (authSenha) authSenha.addEventListener('keydown', function (event) {
-    if (event.key === 'Enter') confirmarSenha();
-  });
+  // o <form> cuida do Enter; aqui só impedimos o envio "de verdade" da página
+  const authForm = document.getElementById('authForm');
+  if (authForm) authForm.addEventListener('submit', function (e) { e.preventDefault(); confirmarSenha(); });
 
   const authToggle = document.getElementById('authToggle');
   if (authToggle) authToggle.addEventListener('click', toggleSenha);
 
-  const btnFecharAuth = document.getElementById('btnFecharAuth');
-  if (btnFecharAuth) btnFecharAuth.addEventListener('click', fecharAuth);
 
-  const btnConfirmarSenha = document.getElementById('btnConfirmarSenha');
-  if (btnConfirmarSenha) btnConfirmarSenha.addEventListener('click', confirmarSenha);
+  /* ══════════════════════════════════════════
+     USUÁRIOS E TROCA DE SENHA
+  ══════════════════════════════════════════ */
+
+  const on = (id, evento, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(evento, fn); };
+  on('btnUsuarios', 'click', abrirUsuarios);
+  on('btnFecharUsuarios', 'click', fecharUsuarios);
+  on('btnMinhaSenha', 'click', () => abrirTrocaSenha(null));
+  on('btnFecharSenha', 'click', fecharTrocaSenha);
+  on('senhaForm', 'submit', function (e) { e.preventDefault(); salvarSenha(); });
+  on('usuarioNovoForm', 'submit', function (e) { e.preventDefault(); criarUsuario(); });
+  on('usuariosBackdrop', 'click', function (e) { if (e.target === this) fecharUsuarios(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (!document.getElementById('senhaModal').classList.contains('hidden')) fecharTrocaSenha();
+    else fecharUsuarios();          // a tela de login não fecha: sem login não há painel
+  });
 
   /* ══════════════════════════════════════════
      MODAL HISTÓRICO
@@ -180,5 +192,14 @@ document.addEventListener('click', function (e) {
     case 'editar':     editarImpressora(id); break;
     case 'excluir':    confirmarExclusao(id, el.dataset.nome || ''); break;
     case 'recarregar': carregarDados(); break;
+    case 'usuario-senha':    abrirTrocaSenha({ id, nome: el.dataset.nome || '' }); break;
+    case 'usuario-bloquear': alternarBloqueioUsuario(id, el.dataset.ativo === '1'); break;
+    case 'usuario-excluir':  excluirUsuario(id, el); break;
   }
+});
+
+// <select> de permissão na lista de usuários
+document.addEventListener('change', function (e) {
+  const el = e.target && e.target.closest ? e.target.closest('[data-acao="usuario-papel"]') : null;
+  if (el) mudarPapelUsuario(Number(el.dataset.id), el.value);
 });

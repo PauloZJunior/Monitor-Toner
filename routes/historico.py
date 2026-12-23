@@ -4,12 +4,14 @@ Blueprint: /historico
 """
 from flask import Blueprint, jsonify, request
 from database import buscar_por_id
+from routes.auth import requer_papel
 from modules.historico import obter_historico_completo, calcular_previsao_fim
 
 historico_bp = Blueprint("historico", __name__, url_prefix="/historico")
 
 
 @historico_bp.route("/impressoras/<int:id_>")
+@requer_papel("visualizador")
 def historico_impressora(id_):
     imp = buscar_por_id(id_)
     if not imp:

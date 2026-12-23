@@ -16,3 +16,4 @@
 .btn-sm{font-size:.75rem;}
 .toggle-label-sm{font-size:.78rem;}
 
+.sem-permissao{display:none !important;}   /* botões que o papel do usuário não permite (o servidor também confere) */

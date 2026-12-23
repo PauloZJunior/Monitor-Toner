@@ -1,0 +1,23 @@
+/* --------------------------------------------------------------------------
+   MODAL DE USUÁRIOS E TROCA DE SENHA
+   (reaproveita .modal, .printer-row, .form-grid e .btn dos outros arquivos)
+   -------------------------------------------------------------------------- */
+.usuarios-papeis{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.5rem;margin-bottom:1rem;}
+.usuarios-papeis div{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:.55rem .75rem;font-size:.74rem;color:var(--text2);line-height:1.35;}
+.usuarios-papeis strong{display:block;color:var(--text);font-size:.78rem;margin-bottom:.1rem;}
+
+.usuario-row{flex-wrap:wrap;}
+.usuario-row.bloqueado{opacity:.7;}
+.usuario-row .pr-info{flex:1 1 180px;}
+.usuario-papel{background:var(--bg2);border:1px solid var(--border);color:var(--text);border-radius:var(--radius-sm);padding:.3rem .5rem;font-size:.78rem;font-family:inherit;}
+.usuario-papel:disabled{opacity:.6;}
+.usuario-estado{font-size:.68rem;font-weight:700;letter-spacing:.03em;text-transform:uppercase;padding:.15rem .5rem;border-radius:99px;}
+.usuario-estado.ativo{background:var(--ok-dim);color:var(--ok);}
+.usuario-estado.bloqueado{background:var(--critico-dim);color:var(--critico);}
+.usuario-voce{font-size:.68rem;color:var(--accent);font-weight:700;margin-left:.4rem;}
+.usuario-row .pr-actions{flex-wrap:wrap;}
+
+.usuario-novo{margin-top:1.2rem;padding-top:1rem;border-top:1px solid var(--border);}
+.usuario-novo-titulo{font-size:.86rem;font-weight:600;margin-bottom:.8rem;}
+.usuario-novo-acoes{display:flex;justify-content:flex-end;margin-top:1rem;}
+@media (max-width:640px){.usuario-row .pr-actions{width:100%;}}

@@ -12,12 +12,12 @@ from database import listar_impressoras, buscar_por_ip
 from modules.wake import despertar_impressora
 from modules import poller
 from config import POLL_INTERVAL_SEGUNDOS
-from routes.auth import requer_autenticacao
+from routes.auth import requer_papel
 
 logger = logging.getLogger("monitor_toner.api")
 
-# "Despertar" abre conexões em TODAS as impressoras; sem login, então limitamos a
-# 1 execução a cada 30 s (protege a rede contra cliques repetidos ou abuso).
+# "Despertar" abre conexões em TODAS as impressoras: limitamos a 1 execução
+# a cada 30 s (protege a rede contra cliques repetidos).
 _DESPERTAR_INTERVALO = 30
 _despertar_lock = threading.Lock()
 _despertar_ultimo = 0.0
@@ -49,6 +49,7 @@ def debug():
     return jsonify(resultado)
 
 @api_bp.route("/impressoras")
+@requer_papel("visualizador")      # o "atualizar" (forcar=1) já é limitado: reaproveita varreduras com menos de FORCAR_MIN_SEGUNDOS
 def get_impressoras():
     forcar = request.args.get("forcar") in ("1", "true", "yes")
     try:
@@ -64,7 +65,7 @@ def get_impressoras():
 
 
 @api_bp.route("/impressoras/<ip>/status")
-@requer_autenticacao          # dispara uma consulta SNMP + gravação no histórico a cada chamada
+@requer_papel("editor")          # dispara uma consulta SNMP + gravação no histórico a cada chamada
 def get_status_impressora(ip):
     imp = buscar_por_ip(ip)
     if not imp:
@@ -73,6 +74,7 @@ def get_status_impressora(ip):
 
 
 @api_bp.route("/despertar", methods=["POST"])
+@requer_papel("editor")
 def despertar_todas():
     global _despertar_ultimo
     with _despertar_lock:
@@ -106,6 +108,7 @@ def _celula_csv(valor):
 
 
 @api_bp.route("/exportar/csv")
+@requer_papel("visualizador")
 def exportar_csv():
     """
     Exporta o status das impressoras em CSV, a partir do último resultado da

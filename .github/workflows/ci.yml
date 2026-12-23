@@ -29,8 +29,28 @@ jobs:
       - name: Sintaxe do JavaScript
         run: for f in static/js/*.js; do node --check "$f"; done
 
-      - name: Testes
-        run: python -m pytest -q
+      - name: Testes (com cobertura)
+        run: python -m pytest -q --cov=. --cov-report=term-missing:skip-covered --cov-report=xml
+
+      - name: Guardar o relatório de cobertura
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura
+          path: coverage.xml
+          retention-days: 14
+
+  lint:
+    runs-on: ubuntu-latest
+    continue-on-error: true               # só avisa por enquanto; vire obrigatório quando estiver limpo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Ruff (erros prováveis: imports e variáveis sem uso, nomes indefinidos)
+        run: |
+          pip install ruff
+          ruff check --select F,E9 --exclude tests .
 
   imagem-docker:
     runs-on: ubuntu-latest

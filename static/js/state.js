@@ -10,6 +10,7 @@ let countdown     = 300;
 let countdownTimer;
 let tabAtual      = 'lista';
 let _isAutenticado = false;
+let _usuario       = null;     // { usuario, nome, papel, permissoes } de quem está logado
 let _authCallback  = null;
 let _histImpId = null, _histDias = 7, _histChart = null;
 let _idParaExcluir = null;

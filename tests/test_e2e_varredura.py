@@ -12,6 +12,7 @@ import snmp_raw
 from modules import poller, scanner, toner, historico
 from routes.api import api_bp
 from routes.historico import historico_bp
+from tests.auth_helpers import entrar_como
 from tests.fake_snmp import FakeSnmpAgent
 
 SYS = "1.3.6.1.2.1.1.5.0"
@@ -50,8 +51,11 @@ def ambiente(monkeypatch, tmp_path):
     database.criar_impressora({"nome": "Fora do ar", "ip": "127.0.0.3", "modelo": "HP", "empresa": "X", "setor": "RH"})
 
     app = Flask(__name__)
+    app.secret_key = "teste"
     app.register_blueprint(api_bp); app.register_blueprint(historico_bp)
-    yield app.test_client(), ag1, ag2
+    cli = app.test_client()
+    entrar_como(cli, "visualizador")          # o painel agora exige login
+    yield cli, ag1, ag2
     ag1.close(); ag2.close()
     snmp_raw._snmp_version_cache.clear()
 

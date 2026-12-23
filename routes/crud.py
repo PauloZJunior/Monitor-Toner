@@ -2,11 +2,11 @@
 routes/crud.py — Endpoints de gerenciamento de impressoras (CRUD)
 Blueprint: /gerenciar
 
-GET  /gerenciar/impressoras         → lista todas (público)
-GET  /gerenciar/impressoras/<id>    → busca uma (público)
-POST /gerenciar/impressoras         → cria (requer autenticação)
-PUT  /gerenciar/impressoras/<id>    → atualiza (requer autenticação)
-DELETE /gerenciar/impressoras/<id>  → exclui (requer autenticação)
+GET  /gerenciar/impressoras         → lista todas (qualquer usuário; a community só aparece para editor+)
+GET  /gerenciar/impressoras/<id>    → busca uma, com a community (editor+)
+POST /gerenciar/impressoras         → cria (editor+)
+PUT  /gerenciar/impressoras/<id>    → atualiza (editor+)
+DELETE /gerenciar/impressoras/<id>  → exclui (editor+)
 """
 import re
 import ipaddress
@@ -17,7 +17,7 @@ from database import (
     listar_impressoras, buscar_por_id, buscar_por_ip,
     criar_impressora, atualizar_impressora, excluir_impressora,
 )
-from routes.auth import requer_autenticacao, _esta_autenticado
+from routes.auth import requer_papel, tem_papel
 from modules.poller import invalidar
 
 logger = logging.getLogger("monitor_toner.crud")
@@ -76,32 +76,33 @@ def _validar_dados(dados, exigir_obrigatorios=True):
             if k in dados or k in CAMPOS_OBRIGATORIOS}, None
 
 
-# ─── LEITURA (pública) ───────────────────────────────
+# ─── LEITURA ─────────────────────────────────────────
 @crud_bp.route("/impressoras")
+@requer_papel("visualizador")
 def listar():
     """Retorna todas as impressoras para o gerenciador (incluindo inativas)."""
     impressoras = listar_impressoras(apenas_ativas=False)
-    if not _esta_autenticado():
-        # A community SNMP funciona como uma "senha" da impressora: não sai para
-        # quem não fez login.
+    if not tem_papel("editor"):
+        # A community SNMP funciona como uma "senha" da impressora: só sai para
+        # quem pode editar impressoras.
         for imp in impressoras:
             imp.pop("community", None)
     return jsonify({"impressoras": impressoras, "total": len(impressoras)})
 
 
 @crud_bp.route("/impressoras/<int:id_>")
-@requer_autenticacao
+@requer_papel("editor")
 def buscar(id_):
-    """Retorna uma impressora pelo ID (com a community — só para administrador)."""
+    """Retorna uma impressora pelo ID (com a community — só para editor/admin)."""
     imp = buscar_por_id(id_)
     if not imp:
         return jsonify({"erro": "Impressora não encontrada"}), 404
     return jsonify(imp)
 
 
-# ─── ESCRITA (requer autenticação) ───────────────────
+# ─── ESCRITA (editor ou admin) ───────────────────────
 @crud_bp.route("/impressoras", methods=["POST"])
-@requer_autenticacao
+@requer_papel("editor")
 def criar():
     """Cadastra nova impressora."""
     dados = request.get_json(silent=True) or {}
@@ -129,7 +130,7 @@ def criar():
 
 
 @crud_bp.route("/impressoras/<int:id_>", methods=["PUT"])
-@requer_autenticacao
+@requer_papel("editor")
 def atualizar(id_):
     """Atualiza dados de uma impressora."""
     if not buscar_por_id(id_):
@@ -159,7 +160,7 @@ def atualizar(id_):
 
 
 @crud_bp.route("/impressoras/<int:id_>", methods=["DELETE"])
-@requer_autenticacao
+@requer_papel("editor")
 def excluir(id_):
     """Remove uma impressora permanentemente."""
     if not buscar_por_id(id_):
