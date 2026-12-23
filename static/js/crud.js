@@ -1,24 +1,29 @@
 // crud.js — Gerenciamento de impressoras (CRUD)
 
 // ─── Modal ───────────────────────────────────────────
-function abrirGerenciador() {
-  if (!_isAutenticado) { exigirAuth(abrirGerenciador); return; }
+
+import { carregarDados } from './api.js';
+import { exigirAuth } from './auth.js';
+import { esc, estado } from './state.js';
+
+export function abrirGerenciador() {
+  if (!estado._isAutenticado) { exigirAuth(abrirGerenciador); return; }
   document.getElementById('modalBackdrop').classList.remove('hidden');
   mudarTab('lista');
   carregarLista();
 }
 
-function fecharModal() {
+export function fecharModal() {
   document.getElementById('modalBackdrop').classList.add('hidden');
   esconderAlerta();
 }
 
-function fecharSeClicouFora(e) {
+export function fecharSeClicouFora(e) {
   if (e.target === document.getElementById('modalBackdrop')) fecharModal();
 }
 
-function mudarTab(tab) {
-  tabAtual = tab;
+export function mudarTab(tab) {
+  estado.tabAtual = tab;
   document.querySelectorAll('.modal-tab').forEach((t, i) => {
     t.classList.toggle('active', (i===0 && tab==='lista') || (i===1 && tab==='form'));
   });
@@ -30,12 +35,12 @@ function mudarTab(tab) {
 }
 
 // ─── Lista ───────────────────────────────────────────
-async function carregarLista() {
+export async function carregarLista() {
   const list = document.getElementById('printerList');
   list.innerHTML = '<div style="padding:1rem;text-align:center;color:var(--text3);font-size:.8rem">Carregando...</div>';
   try {
     const res  = await fetch('/gerenciar/impressoras');
-    if (res.status === 401) { _isAutenticado = false; list.innerHTML = ''; fecharModal(); exigirAuth(abrirGerenciador); return; }
+    if (res.status === 401) { estado._isAutenticado = false; list.innerHTML = ''; fecharModal(); exigirAuth(abrirGerenciador); return; }
     const data = await res.json();
     const imps = data.impressoras;
     document.getElementById('listEmpty').classList.toggle('hidden', imps.length > 0);
@@ -78,7 +83,7 @@ async function carregarLista() {
 }
 
 // ─── Formulário ──────────────────────────────────────
-function limparForm() {
+export function limparForm() {
   document.getElementById('formId').value      = '';
   document.getElementById('fNome').value       = '';
   document.getElementById('fIp').value         = '';
@@ -107,12 +112,12 @@ function _atualizarHintsTipo(tipo) {
     : 'Toner/Tinta: lê nível via SNMP automaticamente';
 }
 
-async function editarImpressora(id) {
-  if (!_isAutenticado) { exigirAuth(() => editarImpressora(id)); return; }
+export async function editarImpressora(id) {
+  if (!estado._isAutenticado) { exigirAuth(() => editarImpressora(id)); return; }
   document.getElementById('modalBackdrop').classList.remove('hidden');
   try {
     const res = await fetch(`/gerenciar/impressoras/${id}`);
-    if (res.status === 401) { _isAutenticado = false; fecharModal(); exigirAuth(() => editarImpressora(id)); return; }
+    if (res.status === 401) { estado._isAutenticado = false; fecharModal(); exigirAuth(() => editarImpressora(id)); return; }
     if (!res.ok) throw new Error('Não encontrada');
     const imp = await res.json();
     document.getElementById('formId').value      = imp.id;
@@ -127,7 +132,7 @@ async function editarImpressora(id) {
     document.getElementById('fTipo').value       = imp.tipo || 'toner';
     _atualizarHintsTipo(imp.tipo || 'toner');
     document.getElementById('modalTitle').textContent = `✏️ Editando: ${imp.nome}`;
-    tabAtual = 'form';
+    estado.tabAtual = 'form';
     document.querySelectorAll('.modal-tab').forEach((t, i) => t.classList.toggle('active', i===1));
     document.getElementById('tab-lista').classList.remove('active');
     document.getElementById('tab-form').classList.add('active');
@@ -137,12 +142,12 @@ async function editarImpressora(id) {
   }
 }
 
-function cancelarForm() {
+export function cancelarForm() {
   limparForm();
   mudarTab('lista');
 }
 
-async function salvarImpressora() {
+export async function salvarImpressora() {
   const id    = document.getElementById('formId').value;
   const dados = {
     nome:      document.getElementById('fNome').value.trim(),
@@ -168,7 +173,7 @@ async function salvarImpressora() {
       body: JSON.stringify(dados),
     });
     if (res.status === 401) {
-      _isAutenticado = false;
+      estado._isAutenticado = false;
       document.getElementById('authBadge').classList.remove('visible');
       mostrarAlerta('danger', '⚠️ Sessão expirada. Faça login novamente.');
       setTimeout(() => exigirAuth(salvarImpressora), 800);
@@ -187,28 +192,28 @@ async function salvarImpressora() {
 }
 
 // ─── Exclusão ─────────────────────────────────────────
-function confirmarExclusao(id, nome) {
-  if (!_isAutenticado) { exigirAuth(() => confirmarExclusao(id, nome)); return; }
-  _idParaExcluir = id;
+export function confirmarExclusao(id, nome) {
+  if (!estado._isAutenticado) { exigirAuth(() => confirmarExclusao(id, nome)); return; }
+  estado._idParaExcluir = id;
   document.getElementById('confirmMsg').textContent = `Remover "${nome}" permanentemente?`;
   document.getElementById('confirmModal').classList.remove('hidden');
 }
 
-function fecharConfirm() {
-  _idParaExcluir = null;
+export function fecharConfirm() {
+  estado._idParaExcluir = null;
   document.getElementById('confirmModal').classList.add('hidden');
 }
 
 document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnConfirmOk').addEventListener('click', async () => {
-    if (!_idParaExcluir) return;
-    const id = _idParaExcluir;
+    if (!estado._idParaExcluir) return;
+    const id = estado._idParaExcluir;
     fecharConfirm();
     try {
       const res  = await fetch(`/gerenciar/impressoras/${id}`, { method: 'DELETE' });
       const data = await res.json();
       if (res.status === 401) {
-        _isAutenticado = false;
+        estado._isAutenticado = false;
         mostrarAlerta('danger', '⚠️ Sessão expirada. Faça login novamente.');
         return;
       }
@@ -224,7 +229,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ─── Alertas do modal ─────────────────────────────────
-function mostrarAlerta(tipo, msg) {
+export function mostrarAlerta(tipo, msg) {
   const el = document.getElementById('modalAlert');
   el.className = `alert alert-${tipo}`;
   document.getElementById('modalAlertMsg').textContent = msg;
@@ -232,6 +237,6 @@ function mostrarAlerta(tipo, msg) {
   if (tipo === 'success') setTimeout(esconderAlerta, 3000);
 }
 
-function esconderAlerta() {
+export function esconderAlerta() {
   document.getElementById('modalAlert').classList.add('hidden');
 }

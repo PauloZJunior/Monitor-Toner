@@ -1,14 +1,17 @@
 // notificacao.js — Modal de configuração de alertas/notificações
 
-async function abrirNotificacoes() {
+import { exigirAuth } from './auth.js';
+import { estado } from './state.js';
+
+export async function abrirNotificacoes() {
   // As configurações (SMTP, webhook) só são entregues a quem fez login.
-  if (!_isAutenticado) { exigirAuth(abrirNotificacoes); return; }
+  if (!estado._isAutenticado) { exigirAuth(abrirNotificacoes); return; }
   document.getElementById('notifModalBackdrop').classList.remove('hidden');
   document.getElementById('notifAlert').classList.add('hidden');
   try {
     const resp = await fetch('/notificacao/config');
     if (resp.status === 401) {
-      _isAutenticado = false;
+      estado._isAutenticado = false;
       document.getElementById('notifModalBackdrop').classList.add('hidden');
       exigirAuth(abrirNotificacoes);
       return;
@@ -31,13 +34,13 @@ async function abrirNotificacoes() {
   }
 }
 
-function fecharNotificacoes() {
+export function fecharNotificacoes() {
   document.getElementById('notifModalBackdrop').classList.add('hidden');
 }
 
 // Chamada pelo HTML quando o toggle de e-mail muda
 // Poderia mostrar/esconder campos — por enquanto só registra a mudança
-function toggleEmailFields() {
+export function toggleEmailFields() {
   const ativo = document.getElementById('nEmailAtivo').checked;
   const fields = document.getElementById('emailFields');
   if (fields) {
@@ -46,8 +49,8 @@ function toggleEmailFields() {
   }
 }
 
-async function salvarNotificacoes() {
-  if (!_isAutenticado) { exigirAuth(salvarNotificacoes); return; }
+export async function salvarNotificacoes() {
+  if (!estado._isAutenticado) { exigirAuth(salvarNotificacoes); return; }
   const cfg = {
     email_ativo:     document.getElementById('nEmailAtivo').checked ? '1' : '0',
     email_smtp:      document.getElementById('nSmtp').value.trim(),
@@ -69,14 +72,14 @@ async function salvarNotificacoes() {
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify(cfg),
   });
-  if (res.status === 401) { _isAutenticado = false; exigirAuth(salvarNotificacoes); return; }
+  if (res.status === 401) { estado._isAutenticado = false; exigirAuth(salvarNotificacoes); return; }
   const data = await res.json();
   _mostrarAlertaNotif(res.ok ? 'success' : 'danger', data.mensagem || data.erro);
   if (res.ok) setTimeout(() => document.getElementById('notifAlert').classList.add('hidden'), 3000);
 }
 
-async function testarEmail() {
-  if (!_isAutenticado) { exigirAuth(testarEmail); return; }
+export async function testarEmail() {
+  if (!estado._isAutenticado) { exigirAuth(testarEmail); return; }
   const cfg = {
     email_smtp:      document.getElementById('nSmtp').value,
     email_porta:     document.getElementById('nPorta').value,
@@ -93,8 +96,8 @@ async function testarEmail() {
   _mostrarAlertaNotif(data.sucesso ? 'success' : 'danger', data.mensagem);
 }
 
-async function testarWebhook() {
-  if (!_isAutenticado) { exigirAuth(testarWebhook); return; }
+export async function testarWebhook() {
+  if (!estado._isAutenticado) { exigirAuth(testarWebhook); return; }
   const cfg = {
     webhook_url:  document.getElementById('nWebhookUrl').value,
     webhook_tipo: document.getElementById('nWebhookTipo').value,

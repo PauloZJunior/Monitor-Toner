@@ -1,44 +1,11 @@
 """Lógica do front (ordenação, filtros salvos, título da aba, modo TV) rodando no Node, sem navegador."""
-import json
-import os
-import shutil
-import subprocess
-import textwrap
+import re
 
 import pytest
 
-RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js não instalado")
+from tests.jsmod import precisa_node, rodar
 
-
-def rodar(corpo):
-    """Carrega state.js, filters.js e painel.js num contexto isolado e executa `corpo` (JS)."""
-    codigo = textwrap.dedent("""
-        const vm = require('vm'), fs = require('fs'), path = require('path');
-        const store = {};
-        const els = {};
-        const el = id => els[id] || (els[id] = {id, value:'', innerHTML:'', textContent:'',
-            attrs:{}, classList:{_s:new Set(), add(c){this._s.add(c)}, remove(c){this._s.delete(c)},
-              toggle(c,f){ (f===undefined? !this._s.has(c): f) ? this._s.add(c) : this._s.delete(c) }, contains(c){return this._s.has(c)}},
-            setAttribute(k,v){this.attrs[k]=v}, getAttribute(k){return this.attrs[k]}, removeAttribute(){}, querySelectorAll(){return []}});
-        const head = {href:''};
-        const ctx = vm.createContext({
-          console, setTimeout, localStorage:{getItem:k=>(k in store?store[k]:null), setItem:(k,v)=>{store[k]=String(v)}},
-          document:{title:'Monitor de Toner', hidden:false, fullscreenElement:null, body:el('body'),
-            getElementById:el, querySelector:()=>head, addEventListener(){}, documentElement:{}},
-          location:{search:''}, URLSearchParams, encodeURIComponent,
-        });
-        // funções que ficam em outros arquivos
-        vm.runInContext('function renderizar(){ globalThis.__render = (globalThis.__render||0)+1 }; function criarCard(d){return "<card "+d.nome+">"}; function desenharSparklines(){}', ctx);
-        for (const f of ['state.js','filters.js','painel.js'])
-          vm.runInContext(fs.readFileSync(path.join(%(raiz)r,'static','js',f),'utf8'), ctx, {filename:f});
-        const run = c => vm.runInContext(c, ctx);
-        const out = vm.runInContext('(' + %(corpo)s + ')', ctx)(run, {els, store, head});
-        console.log(JSON.stringify(out));
-    """ % {"raiz": RAIZ, "corpo": json.dumps(corpo)})
-    r = subprocess.run(["node", "-e", codigo], capture_output=True, text=True, timeout=30)
-    assert r.returncode == 0, r.stderr
-    return json.loads(r.stdout.strip().splitlines()[-1])
+pytestmark = precisa_node
 
 
 DADOS = """[
@@ -77,9 +44,9 @@ def test_preferencias_sao_salvas_e_restauradas():
     r = rodar("""(run,c)=>{
         filtrarStatus('critico'); filtrarTipo('etiqueta'); filtrarEmpresa('Acme'); ordenarPor('toner_asc');
         const salvo = JSON.parse(c.store.prefsPainel);
-        run("filtroStatus='todos'; filtroEmpresa=null; filtroTipo=null; ordenacao='padrao'");
+        run("Object.assign(estado, {filtroStatus:'todos', filtroEmpresa:null, filtroTipo:null, ordenacao:'padrao'})");
         carregarPrefs();
-        return [salvo, run('[filtroStatus,filtroEmpresa,filtroTipo,ordenacao]'), c.els.selOrdem.value, c.els.selStatus.value]
+        return [salvo, run('[estado.filtroStatus,estado.filtroEmpresa,estado.filtroTipo,estado.ordenacao]'), c.els.selOrdem.value, c.els.selStatus.value]
     }""")
     assert r[0] == {"status": "critico", "empresa": "Acme", "tipo": "etiqueta", "ordem": "toner_asc"}
     assert r[1] == ["critico", "Acme", "etiqueta", "toner_asc"] and r[2:] == ["toner_asc", "critico"]
@@ -89,13 +56,13 @@ def test_empresa_salva_que_nao_existe_mais_e_descartada():
     r = rodar("""(run,c)=>{
         filtrarEmpresa('Extinta');
         popularEmpresas([{empresa:'A'},{empresa:'<b>B</b>'}]);
-        return [run('filtroEmpresa'), c.els.selEmpresa.innerHTML]
+        return [run('estado.filtroEmpresa'), c.els.selEmpresa.innerHTML]
     }""")
     assert r[0] is None and "&lt;b&gt;" in r[1] and "<b>B" not in r[1]
 
 
 def test_prefs_corrompidas_nao_quebram():
-    r = rodar("(run,c)=>{ c.store.prefsPainel='{{{'; carregarPrefs(); return run('[filtroStatus,ordenacao]') }")
+    r = rodar("(run,c)=>{ c.store.prefsPainel='{{{'; carregarPrefs(); return run('[estado.filtroStatus,estado.ordenacao]') }")
     assert r == ["todos", "padrao"]
 
 
@@ -111,15 +78,16 @@ def test_titulo_da_aba_mostra_quantidade_e_cor_do_icone():
 
 def test_modo_tv_mostra_todas_as_impressoras_mais_urgentes_primeiro():
     r = rodar("""(run,c)=>{
-        todosOsDados = %s;
+        estado.todosOsDados = %s;
         const g = {innerHTML:'', removeAttribute(){}};
         renderizarTV(g);
-        todosOsDados = [];
+        estado.todosOsDados = [];
         const g2 = {innerHTML:'', removeAttribute(){}}; renderizarTV(g2);
         return [g.innerHTML, g2.innerHTML]
     }""" % DADOS)
-    esperado = "".join(f'<div class="tv-cell"><card {n}></div>' for n in ["alfa", "Gama", "Beta", "Zeta", "Delta"])
-    assert r[0] == esperado                          # inclui as impressoras OK, não só as com problema
+    ordem = list(dict.fromkeys(re.findall(r'class="card-name">([^<]*)<', r[0])))
+    assert r[0].count('class="tv-cell"') == 5
+    assert ordem == ["alfa", "Gama", "Beta", "Zeta", "Delta"]      # inclui as impressoras OK, não só as com problema
     assert "Nenhuma impressora" in r[1]
 
 
@@ -153,7 +121,7 @@ def test_grade_tv_poucas_impressoras_nao_ficam_gigantes_e_zero_nao_quebra():
 def test_alternar_modo_tv_liga_e_desliga_a_classe():
     r = rodar("""(run,c)=>{
         const b = c.els.body; const a=[];
-        alternarModoTV(true);  a.push(b.classList.contains('modo-tv'), run('modoTV'));
-        alternarModoTV(false); a.push(b.classList.contains('modo-tv'), run('modoTV'));
+        alternarModoTV(true);  a.push(b.classList.contains('modo-tv'), run('estado.modoTV'));
+        alternarModoTV(false); a.push(b.classList.contains('modo-tv'), run('estado.modoTV'));
         return a }""")
     assert r == [True, True, False, False]

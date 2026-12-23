@@ -1,14 +1,19 @@
 // render.js — Renderização de cards
 
-function renderizar() {
+import { ordenarLista } from './filters.js';
+import { renderizarTV } from './painel.js';
+import { desenharSparklines } from './sparkline.js';
+import { STATUS_LABEL, esc, estado } from './state.js';
+
+export function renderizar() {
   const busca = document.getElementById('searchBox').value.toLowerCase();
-  const dados = todosOsDados.filter(d => {
-    const mS = filtroStatus==='todos' ? true :
-               filtroStatus==='offline' ? d.status==='offline' :
-               filtroStatus==='ok' ? d.cor_status==='ok' :
-               d.cor_status===filtroStatus;
-    const mE = !filtroEmpresa || d.empresa===filtroEmpresa;
-    const mT = !filtroTipo    || d.tipo===filtroTipo;
+  const dados = estado.todosOsDados.filter(d => {
+    const mS = estado.filtroStatus==='todos' ? true :
+               estado.filtroStatus==='offline' ? d.status==='offline' :
+               estado.filtroStatus==='ok' ? d.cor_status==='ok' :
+               d.cor_status===estado.filtroStatus;
+    const mE = !estado.filtroEmpresa || d.empresa===estado.filtroEmpresa;
+    const mT = !estado.filtroTipo    || d.tipo===estado.filtroTipo;
     const mB = !busca ||
       [d.nome,d.ip,d.setor,d.modelo,d.empresa,d.serial,d.mac,d.tipo]
         .some(v => (v||'').toLowerCase().includes(busca));
@@ -16,15 +21,15 @@ function renderizar() {
   });
 
   const grid = document.getElementById('grid');
-  if (modoTV) { renderizarTV(grid); return; }
-  const lista = ordenarLista(dados, ordenacao);
+  if (estado.modoTV) { renderizarTV(grid); return; }
+  const lista = ordenarLista(dados, estado.ordenacao);
   grid.innerHTML = lista.length
     ? lista.map(criarCard).join('')
     : '<div class="empty-state">Nenhuma impressora encontrada.</div>';
   setTimeout(desenharSparklines, 80);
 }
 
-function criarCard(d) {
+export function criarCard(d) {
   const st  = d.cor_status || 'offline';
   const lbl = STATUS_LABEL[st] || st;
   const isEtiqueta = d.tipo === 'etiqueta';

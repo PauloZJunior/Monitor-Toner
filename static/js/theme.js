@@ -1,6 +1,6 @@
 // theme.js — Alternância de tema claro/escuro
 
-function alternarTema() {
+export function alternarTema() {
   const html = document.documentElement;
   const novo  = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
   html.setAttribute('data-theme', novo);

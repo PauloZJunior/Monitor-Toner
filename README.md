@@ -39,7 +39,7 @@ Feito para ambientes com múltiplas impressoras de fabricantes diferentes (Samsu
 | Senhas/segredos| bcrypt (senha admin) + Fernet/`cryptography` (senha SMTP) |
 | Servidor WSGI  | Gunicorn                                      |
 | Deploy         | Docker + Docker Compose, atrás de Traefik    |
-| Frontend       | HTML/CSS/JS puro, modular (sem build step)   |
+| Frontend       | HTML/CSS/JS puro, módulos ES nativos (sem build step)   |
 
 ---
 
@@ -49,11 +49,16 @@ Feito para ambientes com múltiplas impressoras de fabricantes diferentes (Samsu
 Monitor-Toner/
 ├── app.py                    # Ponto de entrada Flask
 ├── config.py                 # Configurações, OIDs SNMP, constantes
-├── database.py                # Acesso ao SQLite (impressoras, histórico, notificações)
+├── database/                  # Acesso ao SQLite (`import database` segue funcionando igual)
+│   ├── __init__.py            # conexão (get_conn) e re-exporta tudo abaixo
+│   ├── schema.py  impressoras.py  usuarios.py  historico.py  notificacao.py
 ├── impressoras.exemplo.json     # Modelo para importar impressoras de uma vez (copie para impressoras.json)
 ├── snmp_raw.py                 # Cliente SNMP v1/v2c via UDP puro
 ├── modules/
 │   ├── toner.py               # Leitura de toner/tinta por fabricante
+│   ├── scanner.py              # Varredura: consulta cada impressora e orquestra a descoberta
+│   ├── descoberta.py            # Escolha de modelo/MAC/série a partir das respostas SNMP (funções puras)
+│   ├── sonda_tcp.py              # Teste de portas TCP para saber se a impressora está viva
 │   ├── historico.py            # Histórico e previsão de esgotamento
 │   ├── notificacao.py          # E-mail e webhook
 │   └── wake.py                  # "Despertar" impressoras
@@ -72,7 +77,8 @@ Monitor-Toner/
 │   │   ├── 50-estados.css                      # carregando, vazio, atualização automática, aviso do "Despertar"
 │   │   ├── 60..74-modal-*.css  70-sparkline-previsao.css   # janelas (gerenciar, senha, histórico, notificações)
 │   │   └── 80-acessibilidade.css  85-responsivo.css  90-utilitarios.css  95-modo-tv.css
-│   └── js/                         # Módulos JS (state, api, render, events, crud, etc.)
+│   └── js/                         # Módulos ES: main.js é o único <script>; ele importa os demais.
+│                                    # O que muda durante o uso mora em `estado` (state.js)
 ├── templates/
 │   ├── index.html                  # Esqueleto da página: só os {% include %} dos parciais
 │   └── partials/                   # cabecalho, resumo, barra-ferramentas, grade, scripts...

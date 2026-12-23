@@ -1,7 +1,9 @@
 // sparkline.js — Mini gráficos de histórico nos cards
 
-function desenharSparklines() {
-  todosOsDados.forEach(d => {
+import { estado } from './state.js';
+
+export function desenharSparklines() {
+  estado.todosOsDados.forEach(d => {
     if (!d.sparkline || d.sparkline.length < 2 || !d.id) return;
     const canvas = document.getElementById('sp_' + d.id);
     if (!canvas) return;

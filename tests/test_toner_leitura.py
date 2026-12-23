@@ -1,11 +1,9 @@
 """Leitura de toner por fabricante, agora em lote (snmp_get_many)."""
-import pytest
 
 import snmp_raw
 from config import (
     OID_SUPPLY_DESC as D, OID_SUPPLY_MAX as MX, OID_SUPPLY_CURR as CU,
     OID_BROTHER_TONER_PCT as B_PCT, OID_BROTHER_TONER_STS as B_STS,
-    OID_BROTHER_TONER_ALT as B_ALT,
     OID_RICOH_TONER_CURR as R_C, OID_RICOH_TONER_MAX as R_M,
     OID_RICOH_TONER_CURR2 as R_C2,
 )
