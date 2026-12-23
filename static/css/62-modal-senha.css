@@ -22,3 +22,4 @@
 .auth-badge .logout-btn{background:none;border:none;color:var(--ok);cursor:pointer;font-size:.68rem;margin-left:.3rem;opacity:.75;text-decoration:underline;font-family:'Share Tech Mono',monospace;}
 .auth-badge .logout-btn:hover{opacity:1;}
 
+.auth-error.ok{color:var(--ok);}

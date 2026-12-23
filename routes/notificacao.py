@@ -4,8 +4,8 @@ Blueprint: /notificacao
 """
 from flask import Blueprint, jsonify, request
 from database import get_config_notificacao, salvar_config_notificacao
-from modules.notificacao import testar_email, testar_webhook, _obfuscar_senha, url_webhook_valida
-from routes.auth import requer_autenticacao
+from modules.notificacao import testar_email, testar_webhook, _obfuscar_senha, url_webhook_valida, webhook_destino_proibido
+from routes.auth import requer_papel
 
 notificacao_bp = Blueprint("notificacao", __name__, url_prefix="/notificacao")
 
@@ -18,7 +18,7 @@ CAMPOS_PERMITIDOS = [
 
 
 @notificacao_bp.route("/config")
-@requer_autenticacao
+@requer_papel("admin")
 def get_config():
     cfg = get_config_notificacao()
     # Não expõe senha no GET
@@ -28,13 +28,17 @@ def get_config():
 
 
 @notificacao_bp.route("/config", methods=["POST"])
-@requer_autenticacao
+@requer_papel("admin")
 def salvar_config():
     dados = request.get_json(silent=True) or {}
     # Filtra apenas campos permitidos
     configs = {k: v for k, v in dados.items() if k in CAMPOS_PERMITIDOS}
     if configs.get("webhook_url") and not url_webhook_valida(configs["webhook_url"]):
         return jsonify({"sucesso": False, "mensagem": "URL do webhook inválida — use http:// ou https://"}), 400
+    if configs.get("webhook_url"):
+        proibido = webhook_destino_proibido(configs["webhook_url"])
+        if proibido:
+            return jsonify({"sucesso": False, "mensagem": f"URL do webhook recusada: {proibido}"}), 400
     # Não sobrescreve senha se vier mascarada ou vazia
     if configs.get("email_senha") in ("***", "", None):
         configs.pop("email_senha", None)
@@ -46,7 +50,7 @@ def salvar_config():
 
 
 @notificacao_bp.route("/testar/email", methods=["POST"])
-@requer_autenticacao
+@requer_papel("admin")
 def testar_email_route():
     cfg = get_config_notificacao()
     # Permite sobrescrever com dados do body (para testar sem salvar)
@@ -57,7 +61,7 @@ def testar_email_route():
 
 
 @notificacao_bp.route("/testar/webhook", methods=["POST"])
-@requer_autenticacao
+@requer_papel("admin")
 def testar_webhook_route():
     cfg = get_config_notificacao()
     dados = request.get_json(silent=True) or {}

@@ -58,6 +58,7 @@ Monitor-Toner/
 │   ├── notificacao.py          # E-mail e webhook
 │   └── wake.py                  # "Despertar" impressoras
 ├── routes/
+│   ├── usuarios.py             # Usuários e permissões (só admin)
 │   ├── api.py                   # Leitura do resultado da varredura, exportação, despertar
 │   ├── crud.py                   # Cadastro/edição/exclusão de impressoras
 │   ├── auth.py                    # Login/logout/status de sessão
@@ -86,7 +87,7 @@ Monitor-Toner/
 
 ### Com Docker (recomendado)
 
-1. Gere o hash bcrypt da senha de administrador:
+1. Gere o hash bcrypt da senha do primeiro administrador (usuário `admin`):
    ```bash
    python3 -c "import bcrypt; print(bcrypt.hashpw(b'SUA_SENHA_AQUI', bcrypt.gensalt(rounds=12)).decode())"
    ```
@@ -119,15 +120,15 @@ Acesse em `http://localhost:5000`.
 
 ### Cadastrando impressoras
 
-Pelo botão **Gerenciar** no painel (requer login com a senha de administrador). Campos: nome, IP, modelo, tipo (`toner` ou `etiqueta`), setor, empresa, número de série, MAC e community SNMP (padrão `public`).
+Pelo botão **Gerenciar** no painel (requer o papel **Editor** ou **Administrador**). Campos: nome, IP, modelo, tipo (`toner` ou `etiqueta`), setor, empresa, número de série, MAC e community SNMP (padrão `public`).
 
 O fabricante é detectado automaticamente a partir do texto digitado em "Modelo" (procura por `brother`, `ricoh` ou `epson`; qualquer outro texto cai no modo padrão/Samsung via Printer-MIB).
 
 ### Notificações
 
-Pelo botão **Alertas**, configure:
+Pelo botão **Alertas** (só **Administrador**), configure:
 - **E-mail**: servidor SMTP, porta, usuário, senha (criptografada em disco com Fernet — nunca fica em texto puro), lista de destinatários, uso de TLS.
-- **Webhook**: URL e tipo (Microsoft Teams, Slack ou payload JSON genérico).
+- **Webhook**: URL e tipo (Microsoft Teams, Slack ou payload JSON genérico). O servidor recusa destinos que apontam para ele mesmo (localhost) ou para o serviço de metadados da nuvem (169.254.x.x) e não segue redirecionamentos. Redes privadas (192.168.x, 10.x) continuam liberadas; para bloquear também, defina `WEBHOOK_BLOQUEAR_REDE_PRIVADA=true`.
 - **Nível de alerta**: a partir de qual status (médio, baixo ou crítico) começar a notificar.
 - **Intervalo mínimo**: horas entre alertas repetidos da mesma impressora, para não gerar spam.
 
@@ -135,14 +136,25 @@ Pelo botão **Alertas**, configure:
 
 | Variável              | Obrigatória | Descrição                                            |
 |------------------------|:-----------:|-------------------------------------------------------|
-| `ADMIN_PASSWORD_HASH`  | ✅          | Hash bcrypt da senha de administrador                 |
+| `ADMIN_PASSWORD_HASH`  | ✅ na 1ª subida | Hash bcrypt do administrador inicial. Só é usado quando o banco ainda não tem nenhum usuário; depois disso os usuários são gerenciados pela tela **Usuários** |
+| `ADMIN_USER`           | –           | Nome do administrador inicial (padrão `admin`)        |
+| `SESSION_LIFETIME_MINUTES` | –       | Duração da sessão de login (padrão 120; use 1440 para a TV) |
+| `WEBHOOK_BLOQUEAR_REDE_PRIVADA` | – | `true` impede webhooks para IPs de rede privada       |
 | `SECRET_KEY`           | –           | Chave de sessão Flask. Se omitida, é gerada e persistida em `data/.secret_key` |
 
 ---
 
 ## API
 
-Todas as rotas de leitura são públicas; as de escrita (cadastro/edição/exclusão de impressoras e configuração de notificações) exigem sessão autenticada via `/auth/login`.
+Tudo exige login (`POST /auth/login` com `usuario` e `senha`); só a página, os arquivos estáticos, `/healthz` e `/auth/*` são abertos. Cada rota exige um papel mínimo, e uma rota nova esquecida sem papel definido nasce protegida (exige login):
+
+| Papel          | Pode                                                                                  |
+|----------------|----------------------------------------------------------------------------------------|
+| `visualizador` | ver o painel, o histórico e exportar o CSV                                              |
+| `editor`       | + cadastrar, editar e excluir impressoras (e ver a community SNMP) e "Despertar"        |
+| `admin`        | + alertas e webhook, criar/excluir/bloquear usuários e definir o papel de cada um       |
+
+O papel e o bloqueio são conferidos a cada pedido: bloquear, excluir ou rebaixar um usuário vale na hora, mesmo com a sessão aberta. Trocar ou redefinir a senha encerra as outras sessões do usuário. Ninguém consegue bloquear, excluir ou rebaixar a si mesmo, e o banco recusa deixar o sistema sem administrador ativo.
 
 | Método | Rota                          | Descrição                                      |
 |--------|-------------------------------|--------------------------------------------------|

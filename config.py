@@ -75,15 +75,12 @@ COR_TINTA = {
 }
 
 # ── Autenticação ──────────────────────────────────────
-# OBRIGATÓRIO: Definir senha via variável de ambiente ADMIN_PASSWORD_HASH
-# Gere com: python3 -c "import bcrypt; print(bcrypt.hashpw(b'SENHA_SEGURA', bcrypt.gensalt(rounds=12)).decode())"
-ADMIN_PASSWORD_HASH = os.environ.get("ADMIN_PASSWORD_HASH")
-if not ADMIN_PASSWORD_HASH:
-    print("❌ ERRO CRÍTICO: Variável de ambiente ADMIN_PASSWORD_HASH não definida!")
-    print("   Gere um hash bcrypt seguro com:")
-    print("   python3 -c \"import bcrypt; print(bcrypt.hashpw(b'SENHA_SEGURA', bcrypt.gensalt(rounds=12)).decode())\"")
-    print("   Depois exporte: export ADMIN_PASSWORD_HASH=<hash_gerado>")
-    sys.exit(1)
+# Os usuários ficam no banco (tabela "usuarios", gerenciada pela tela de Usuários).
+# ADMIN_PASSWORD_HASH só é usada UMA vez: se o banco ainda não tem nenhum usuário, ela vira
+# o administrador inicial (nome em ADMIN_USER, padrão "admin"). Depois disso pode até sair do .env.
+# Gere com: python3 generate_password_hash.py
+ADMIN_PASSWORD_HASH = os.environ.get("ADMIN_PASSWORD_HASH") or None
+ADMIN_USER = (os.environ.get("ADMIN_USER") or "admin").strip().lower()
 
 # ── SECRET_KEY persistida em arquivo ─────────────────
 # FIX BUG 1: SECRET_KEY deve ser a mesma entre todos os workers Gunicorn.
@@ -110,5 +107,6 @@ def _get_or_create_secret_key():
 
 SECRET_KEY = _get_or_create_secret_key()
 
-# Tempo de expiração da sessão (minutos)
-SESSION_LIFETIME_MINUTES = 120
+# Tempo de expiração da sessão (minutos). Telas de TV ficam logadas por esse tempo: aumente
+# (ex.: SESSION_LIFETIME_MINUTES=1440) se a TV precisa ficar o dia todo sem pedir login.
+SESSION_LIFETIME_MINUTES = max(5, int(os.environ.get("SESSION_LIFETIME_MINUTES", "120")))

@@ -2,7 +2,7 @@
 <header>
   <!-- ESQUERDA: Despertar + Atualizar + Exportar -->
   <div class="header-left">
-    <button class="btn btn-warning" id="btnWake" aria-label="Despertar impressoras em standby">
+    <button class="btn btn-warning" id="btnWake" data-requer="editor" aria-label="Despertar impressoras em standby">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 010 8h-1M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8z"/></svg>
       <span>Despertar</span>
     </button>
@@ -28,14 +28,19 @@
     <div class="header-sep"></div>
     <div class="auth-badge" id="authBadge">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-      <span>Admin</span>
+      <span id="authNome">—</span>
+      <button class="logout-btn" id="btnMinhaSenha" title="Trocar a minha senha">senha</button>
       <button class="logout-btn" id="btnLogout">sair</button>
     </div>
-    <button class="btn btn-ghost" id="btnNotificacoes" title="Configurar Notificações" aria-label="Configurar notificações">
+    <button class="btn btn-ghost" id="btnNotificacoes" data-requer="admin" title="Configurar Notificações" aria-label="Configurar notificações">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0"/></svg>
       <span class="notif-dot-wrap"><span class="btn-notif-lbl">Alertas</span></span>
     </button>
-    <button class="btn btn-ghost" id="btnGerenciar">
+    <button class="btn btn-ghost" id="btnUsuarios" data-requer="admin" title="Usuários e permissões" aria-label="Usuários e permissões">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+      <span>Usuários</span>
+    </button>
+    <button class="btn btn-ghost" id="btnGerenciar" data-requer="editor">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 010 14.14M4.93 4.93a10 10 0 000 14.14"/></svg>
       <span>Gerenciar</span>
     </button>

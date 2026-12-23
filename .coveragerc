@@ -1,0 +1,5 @@
+[run]
+omit =
+    tests/*
+    diagnostico_snmp.py
+    generate_password_hash.py

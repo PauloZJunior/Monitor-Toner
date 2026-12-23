@@ -7,6 +7,7 @@ import smtplib
 import json
 import logging
 import os
+import ipaddress
 import socket
 from concurrent.futures import ThreadPoolExecutor
 from html import escape
@@ -193,6 +194,60 @@ def url_webhook_valida(url):
         return False
 
 
+# Quem configura o webhook é o administrador, mas a URL é aberta pelo SERVIDOR (que enxerga a rede
+# interna e, em nuvem, o serviço de metadados). Por isso o destino não pode ser o próprio servidor
+# nem endereço de link-local (169.254.x.x, onde ficam as credenciais da nuvem).
+# Redes privadas (192.168.x, 10.x…) continuam liberadas: Zabbix, n8n etc. costumam estar nelas.
+# WEBHOOK_BLOQUEAR_REDE_PRIVADA=true bloqueia também as privadas.
+def _bloquear_privadas():
+    return os.environ.get("WEBHOOK_BLOQUEAR_REDE_PRIVADA", "").lower() in ("1", "true", "yes")
+
+
+def _motivo_ip_proibido(ip):
+    ip = ipaddress.ip_address(ip)
+    if getattr(ip, "ipv4_mapped", None):
+        ip = ip.ipv4_mapped
+    if ip.is_loopback or ip.is_unspecified:
+        return "o próprio servidor (localhost)"
+    if ip.is_link_local:
+        return "endereço de link-local (serviço de metadados da nuvem)"
+    if ip.is_multicast or ip.is_reserved:
+        return "endereço reservado"
+    if _bloquear_privadas() and ip.is_private:
+        return "rede privada (bloqueada por WEBHOOK_BLOQUEAR_REDE_PRIVADA)"
+    return None
+
+
+def webhook_destino_proibido(url):
+    """
+    Motivo pelo qual a URL não pode ser usada, ou None se pode (ou se o nome não pôde ser resolvido
+    agora: ele é conferido de novo no momento do envio).
+    """
+    try:
+        u = urlparse((url or "").strip())
+        host = u.hostname
+        porta = u.port or (443 if u.scheme == "https" else 80)
+    except ValueError:
+        return "URL inválida"
+    if not host:
+        return "URL inválida"
+    try:
+        enderecos = {i[4][0].split("%")[0] for i in socket.getaddrinfo(host, porta, proto=socket.IPPROTO_TCP)}
+    except (socket.gaierror, UnicodeError, OSError):
+        return None
+    for ip in enderecos:
+        motivo = _motivo_ip_proibido(ip)
+        if motivo:
+            return f"destino não permitido: {motivo}"
+    return None
+
+
+class _SemRedirecionamento(urllib.request.HTTPRedirectHandler):
+    """Um webhook que responde 302 poderia mandar o servidor para um endereço interno."""
+    def redirect_request(self, *a, **k):
+        return None
+
+
 def _enviar_webhook(cfg, titulo, detalhe, impressora, percentual):
     """Envia notificação via webhook (Teams, Slack ou genérico)."""
     url  = cfg.get("webhook_url","").strip()
@@ -202,6 +257,9 @@ def _enviar_webhook(cfg, titulo, detalhe, impressora, percentual):
         return False, "URL do webhook não configurada"
     if not url_webhook_valida(url):
         return False, "URL do webhook inválida — use http:// ou https://"
+    proibido = webhook_destino_proibido(url)
+    if proibido:
+        return False, f"URL do webhook recusada: {proibido}"
 
     pct_val   = impressora.get("percentual", 0) or 0
     cor_status = impressora.get("cor_status","")
@@ -254,7 +312,7 @@ def _enviar_webhook(cfg, titulo, detalhe, impressora, percentual):
             headers={"Content-Type": "application/json"},
             method="POST"
         )
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        with urllib.request.build_opener(_SemRedirecionamento).open(req, timeout=10) as resp:
             return True, f"Webhook enviado (HTTP {resp.status})"
 
     except urllib.error.HTTPError as e:

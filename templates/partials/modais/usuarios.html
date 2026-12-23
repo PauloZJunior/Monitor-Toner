@@ -1,0 +1,50 @@
+<!-- ═══════════════════ MODAL DE USUÁRIOS (só administrador) ═══════════════════ -->
+<div class="modal-backdrop hidden" id="usuariosBackdrop">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="usuariosTitulo">
+    <div class="modal-header">
+      <span class="modal-title" id="usuariosTitulo">Usuários e permissões</span>
+      <button class="modal-close" id="btnFecharUsuarios" aria-label="Fechar">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="alert hidden" id="usuariosAlert" role="status">
+        <span id="usuariosAlertMsg"></span>
+      </div>
+
+      <div class="usuarios-papeis" id="usuariosPapeis"></div>
+
+      <div id="usuariosLista" class="printer-list"></div>
+
+      <form id="usuarioNovoForm" class="usuario-novo" autocomplete="off">
+        <div class="usuario-novo-titulo">➕ Novo usuário</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="uUsuario">Usuário <span>*</span></label>
+            <input class="form-input" id="uUsuario" placeholder="Ex: maria.silva" autocapitalize="none" spellcheck="false">
+            <span class="form-hint">3 a 32 caracteres: letras minúsculas, números, ponto, hífen e _</span>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="uNome">Nome</label>
+            <input class="form-input" id="uNome" placeholder="Ex: Maria Silva">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="uSenha">Senha inicial <span>*</span></label>
+            <input class="form-input" id="uSenha" type="password" autocomplete="new-password" placeholder="Mínimo de 8 caracteres">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="uPapel">Permissão <span>*</span></label>
+            <div class="sel-wrap sel-wrap-full">
+              <select class="sel form-select-field sel-full" id="uPapel">
+                <option value="visualizador">👁️ Visualizador</option>
+                <option value="editor">✏️ Editor</option>
+                <option value="admin">🛡️ Administrador</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="usuario-novo-acoes">
+          <button class="btn btn-primary" id="btnCriarUsuario" type="submit">Criar usuário</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

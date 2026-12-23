@@ -5,6 +5,11 @@ async function carregarDados(forcar = false) {
   document.getElementById('loadingOverlay').classList.remove('hidden');
   try {
     const res = await fetch(forcar ? '/api/impressoras?forcar=1' : '/api/impressoras');
+    if (res.status === 401) {              // sessão expirou ou foi encerrada: volta para a tela de login
+      definirUsuario(null);
+      exigirAuth(() => carregarDados(forcar));
+      return;
+    }
     if (!res.ok) {
       let msg = `HTTP ${res.status}`;
       try { const err = await res.json(); msg += ': ' + (err.erro || err.message || ''); } catch(_) {}

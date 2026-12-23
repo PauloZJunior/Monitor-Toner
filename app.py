@@ -12,14 +12,16 @@ from flask import Flask, send_from_directory, jsonify, request, Response
 from flask_session import Session
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from config import SECRET_KEY, SESSION_LIFETIME_MINUTES
-from database import init_db, importar_json, limpar_historico_antigo, listar_impressoras
+from config import SECRET_KEY, SESSION_LIFETIME_MINUTES, ADMIN_PASSWORD_HASH, ADMIN_USER
+from database import (init_db, importar_json, limpar_historico_antigo, listar_impressoras,
+                      contar_usuarios, criar_usuario)
 from routes.api          import api_bp
 from routes.crud         import crud_bp
 from routes.auth         import auth_bp
 from routes.historico    import historico_bp
 from routes.notificacao  import notificacao_bp
-from routes.auth         import _esta_autenticado
+from routes.auth         import tem_papel, usuario_atual
+from routes.usuarios     import usuarios_bp
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
 os.makedirs(DATA_DIR, exist_ok=True)
@@ -100,6 +102,26 @@ def set_security_headers(response):
     return response
 
 
+# ─── Tudo exige login, exceto o que está nesta lista ──────────────────────────
+# Rede de segurança: uma rota nova esquecida SEM decorator continua protegida (negado por padrão).
+# O nível de cada rota (editor/admin) é definido no decorator dela.
+_ENDPOINTS_PUBLICOS = {
+    "index", "favicon", "healthz", "static",       # a página, que mostra a tela de login, e os arquivos dela
+    "metrics",                                     # confere a própria credencial (token ou admin)
+    "auth.login", "auth.logout", "auth.status",
+    "api.debug",                                   # só responde a localhost
+}
+
+
+@app.before_request
+def exigir_login():
+    if request.endpoint is None or request.endpoint in _ENDPOINTS_PUBLICOS:
+        return None
+    if usuario_atual() is None:
+        return jsonify({"erro": "Autenticação necessária", "codigo": "NAO_AUTENTICADO"}), 401
+    return None
+
+
 # ─── Cache dos arquivos estáticos ─────────────────────────────────────────────
 # O index.html referencia cada /static/... com ?v=<hash do conteúdo>. Enquanto o
 # arquivo não muda, a URL é a mesma e o navegador reaproveita do cache (1 ano);
@@ -139,12 +161,26 @@ def _cabecalho_cache(response):
 app.register_blueprint(api_bp)
 app.register_blueprint(crud_bp)
 app.register_blueprint(auth_bp)
+app.register_blueprint(usuarios_bp)
 app.register_blueprint(historico_bp)
 app.register_blueprint(notificacao_bp)
 
 # ─── Inicialização do banco de dados ───────────────────────────────────────────
+def criar_admin_inicial():
+    """Banco sem usuários: cria o administrador a partir de ADMIN_PASSWORD_HASH (uma vez só)."""
+    if contar_usuarios() > 0:
+        return
+    if not ADMIN_PASSWORD_HASH:
+        logger.critical("Nenhum usuário cadastrado e ADMIN_PASSWORD_HASH não definida: ninguém conseguirá "
+                        "entrar. Defina ADMIN_PASSWORD_HASH (python3 generate_password_hash.py) e reinicie.")
+        return
+    criar_usuario(ADMIN_USER, ADMIN_PASSWORD_HASH, "admin", "Administrador")
+    logger.info(f"Usuário administrador inicial criado: {ADMIN_USER!r} (senha = ADMIN_PASSWORD_HASH)")
+
+
 def inicializar():
     init_db()
+    criar_admin_inicial()
     # Migração de JSON legado
     json_antigo = os.path.join(os.path.dirname(__file__), "impressoras.json")
     # Só importa para um banco VAZIO: com o banco já em uso, o JSON do repositório
@@ -224,14 +260,14 @@ def index():
 @app.route("/metrics")
 def metrics():
     """
-    Métricas no formato Prometheus. Acesso: sessão de administrador OU cabeçalho
+    Métricas no formato Prometheus. Acesso: sessão de administrador (papel admin) OU cabeçalho
     `Authorization: Bearer <METRICS_TOKEN>` (defina METRICS_TOKEN no .env para
     liberar o acesso de Grafana/Zabbix). Sem nenhum dos dois: 401.
     """
     token = os.environ.get("METRICS_TOKEN", "")
     enviado = request.headers.get("Authorization", "")
     ok_token = bool(token) and hmac.compare_digest(enviado.encode(), f"Bearer {token}".encode())
-    if not (ok_token or _esta_autenticado()):
+    if not (ok_token or tem_papel("admin")):
         return jsonify({"erro": "Autenticação necessária"}), 401
     from modules import poller, metricas
     return Response(metricas.gerar(poller.estatisticas()), mimetype="text/plain; version=0.0.4; charset=utf-8")
