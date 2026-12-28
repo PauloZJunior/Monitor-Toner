@@ -2,7 +2,7 @@
    TOOLBAR
    -------------------------------------------------------------------------- */
 .toolbar{
-  position:relative;z-index:9;
+  position:relative;z-index:20;
   padding:0 1.5rem 1.1rem;
   display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;
   background:var(--bg);
@@ -32,3 +32,19 @@
 .filtro-contador{font-size:.78rem;color:var(--text2);white-space:nowrap;}
 .btn-limpar-filtros{font-size:.76rem;padding:.3rem .65rem;}
 .filtro-contador.hidden,.btn-limpar-filtros.hidden{display:none;}
+
+/* Botão "Filtrar" + painel com todos os filtros */
+.filtros-wrap{position:relative;}
+.btn-filtros{gap:.4rem;}
+.btn-filtros svg{width:14px;height:14px;}
+.filtros-qtd{background:var(--accent);color:#fff;border-radius:999px;font-size:.68rem;font-weight:700;min-width:1.15rem;height:1.15rem;display:inline-flex;align-items:center;justify-content:center;padding:0 .3rem;}
+.filtros-qtd.hidden{display:none;}
+.filtros-painel{position:absolute;top:calc(100% + .45rem);left:0;z-index:30;width:min(520px,92vw);
+  background:var(--modal-bg);border:1px solid var(--border2);border-radius:var(--radius-lg);padding:1rem;box-shadow:0 18px 44px rgba(0,0,0,.35);}
+.filtros-painel.hidden{display:none;}
+.filtros-grade{display:grid;grid-template-columns:1fr 1fr;gap:.8rem 1rem;}
+.filtro-campo{display:flex;flex-direction:column;gap:.3rem;font-size:.75rem;font-weight:600;color:var(--text2);}
+.filtro-campo .sel-wrap{display:flex;}
+.filtro-campo .sel{width:100%;}
+.filtros-rodape{display:flex;justify-content:flex-end;gap:.5rem;margin-top:1rem;padding-top:.8rem;border-top:1px solid var(--border);}
+@media (max-width:560px){.filtros-grade{grid-template-columns:1fr;}}

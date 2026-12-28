@@ -17,18 +17,18 @@
   </div>
 
   <!-- CENTRO: Logo + Título -->
-  <div class="header-center">
+  <a class="header-center" href="/" id="tituloHome" title="Atualizar a página">
     <div class="logo-mark"><svg viewBox="0 0 24 24"><path d="M6 2h12v4H6zM4 8h16v10H4zM8 18v4h8v-4"/></svg></div>
     <div class="header-title">Monitor de <span>Toner</span></div>
-  </div>
+  </a>
 
   <!-- DIREITA: Última atualização + Admin + Gerenciar + Tema -->
   <div class="header-right">
-    <div class="update-info">Última atualização<br><span class="time" id="lastUpdate">—</span></div>
+    <div class="update-info"><span class="update-lbl">Última atualização</span><span class="time" id="lastUpdate">—</span></div>
     <div class="header-sep"></div>
     <div class="auth-badge" id="authBadge">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-      <span id="authNome">—</span>
+      <span id="authNome" class="auth-nome">—</span>
       <button class="logout-btn" id="btnMinhaSenha" title="Trocar a minha senha">senha</button>
       <button class="logout-btn" id="btnLogout">sair</button>
     </div>
@@ -42,7 +42,7 @@
     </button>
     <button class="btn btn-ghost" id="btnGerenciar" data-requer="editor">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 010 14.14M4.93 4.93a10 10 0 000 14.14"/></svg>
-      <span>Gerenciar</span>
+      <span>Cadastrar</span>
     </button>
     <button class="btn btn-icon btn-ghost" id="btnTV" title="Modo TV (tela cheia, só problemas)" aria-label="Modo TV" aria-pressed="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>

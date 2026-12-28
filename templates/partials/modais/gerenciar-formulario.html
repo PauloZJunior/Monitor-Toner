@@ -11,9 +11,19 @@
             <input class="form-input" id="fIp" placeholder="Ex: 192.168.1.100">
           </div>
           <div class="form-group">
-            <label class="form-label">Modelo</label>
-            <input class="form-input" id="fModelo" placeholder="Opcional — descoberto via SNMP automaticamente">
-            <span class="form-hint">Inclua a marca para detecção automática do fabricante</span>
+            <label class="form-label" for="fEmpresa">Empresa</label>
+            <div class="sel-wrap sel-wrap-full"><select class="sel form-select-field sel-full" id="fEmpresa"></select></div>
+            <span class="form-hint">Cadastre novas na aba Empresas</span>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="fDepartamento">Departamento</label>
+            <div class="sel-wrap sel-wrap-full"><select class="sel form-select-field sel-full" id="fDepartamento"></select></div>
+            <span class="form-hint">Cadastre novos na aba Departamentos</span>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="fModelo">Modelo</label>
+            <div class="sel-wrap sel-wrap-full"><select class="sel form-select-field sel-full" id="fModelo"></select></div>
+            <span class="form-hint">Não está na lista? Cadastre na aba Modelos (o SNMP também preenche sozinho)</span>
           </div>
           <div class="form-group">
             <label class="form-label">Tipo de Impressora <span>*</span></label>
@@ -29,14 +39,6 @@
             <label class="form-label">Community SNMP</label>
             <input class="form-input" id="fCommunity" placeholder="public" value="public">
             <span class="form-hint" id="communityHint">Não necessário para impressoras de etiqueta</span>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Setor</label>
-            <input class="form-input" id="fSetor" placeholder="Ex: Recepção, TI, Financeiro">
-          </div>
-          <div class="form-group">
-            <label class="form-label">Empresa</label>
-            <input class="form-input" id="fEmpresa" placeholder="Ex: Empresa A">
           </div>
           <div class="form-group">
             <label class="form-label">Nº Série</label>

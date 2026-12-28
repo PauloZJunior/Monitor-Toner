@@ -120,7 +120,7 @@ def exportar_csv():
         payload, _ = poller.obter_payload()
     dados = sorted(
         (payload or {}).get("impressoras", []),
-        key=lambda x: (x.get("empresa",""), x.get("setor",""), x.get("nome","")),
+        key=lambda x: (x.get("empresa",""), x.get("departamento",""), x.get("nome","")),
     )
 
     # ?ids=1,2,3 -> só essas impressoras (o painel manda as que estão na tela com os filtros)
@@ -131,13 +131,13 @@ def exportar_csv():
 
     output = io.StringIO()
     writer = csv.writer(output, delimiter=";")
-    writer.writerow(["Nome","IP","Modelo","Tipo","Setor","Empresa",
+    writer.writerow(["Nome","IP","Modelo","Tipo","Departamento","Empresa",
                      "Status","Toner (%)","Tempo Resp. (ms)","Últ. Atualização"])
     for d in dados:
         pct = d.get("percentual")
         writer.writerow([_celula_csv(c) for c in (
             d.get("nome",""), d.get("ip",""), d.get("modelo",""),
-            d.get("tipo","toner"), d.get("setor",""), d.get("empresa",""),
+            d.get("tipo","toner"), d.get("departamento",""), d.get("empresa",""),
             d.get("status",""), "" if pct is None else pct,
             "" if d.get("tempo_resposta") is None else d["tempo_resposta"],
             d.get("ultima_atualizacao",""),

@@ -10,16 +10,19 @@ export function renderizar() {
   const dados = estado.todosOsDados.filter(d => {
     const mS = estado.filtroStatus==='todos' ? true :
                estado.filtroStatus==='offline' ? d.status==='offline' :
+               estado.filtroStatus==='online' ? d.status==='online' :
+               estado.filtroStatus==='atencao' ? (d.cor_status==='critico' || d.cor_status==='baixo') :
                estado.filtroStatus==='ok' ? d.cor_status==='ok' :
                d.cor_status===estado.filtroStatus;
     const mE = !estado.filtroEmpresa || d.empresa===estado.filtroEmpresa;
+    const mD = !estado.filtroDepartamento || d.departamento===estado.filtroDepartamento;
     const mT = !estado.filtroTipo    || d.tipo===estado.filtroTipo;
     const mM = !estado.filtroModelo  ||
       (estado.filtroModelo === SEM_MODELO ? !(d.modelo || '').trim() : (d.modelo || '').trim() === estado.filtroModelo);
     const mB = !busca ||
-      [d.nome,d.ip,d.setor,d.modelo,d.empresa,d.serial,d.mac,d.tipo]
+      [d.nome,d.ip,d.departamento,d.modelo,d.empresa,d.serial,d.mac,d.tipo]
         .some(v => (v||'').toLowerCase().includes(busca));
-    return mS && mE && mT && mM && mB;
+    return mS && mE && mD && mT && mM && mB;
   });
 
   atualizarIndicadoresFiltro(dados, busca);
@@ -140,7 +143,7 @@ export function criarCard(d) {
     </div>
     <div class="card-footer">
       <span class="card-model">${esc(d.modelo)||'—'}</span>
-      ${d.setor?`<span class="card-setor">${esc(d.setor)}</span>`:''}
+      ${d.departamento?`<span class="card-departamento">${esc(d.departamento)}</span>`:''}
     </div>
   </div>`;
 }

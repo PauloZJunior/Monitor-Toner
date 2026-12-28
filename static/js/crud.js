@@ -5,6 +5,7 @@
 import { carregarDados } from './api.js';
 import { exigirAuth } from './auth.js';
 import { confirmarDescarte, marcarLimpo, temAlteracoes } from './descarte.js';
+import { abrirCadastro, carregarOpcoes, preencherSelects } from './cadastros.js';
 import { esc, estado } from './state.js';
 
 export function abrirGerenciador() {
@@ -12,6 +13,7 @@ export function abrirGerenciador() {
   document.getElementById('modalBackdrop').classList.remove('hidden');
   mudarTab('lista');
   carregarLista();
+  carregarOpcoes();
 }
 
 export function fecharModal() {
@@ -19,16 +21,29 @@ export function fecharModal() {
   esconderAlerta();
 }
 
+const ABAS_CADASTRO = ['empresas', 'departamentos', 'modelos'];
+
 export function mudarTab(tab) {
   estado.tabAtual = tab;
-  document.querySelectorAll('.modal-tab').forEach((t, i) => {
-    t.classList.toggle('active', (i===0 && tab==='lista') || (i===1 && tab==='form'));
-  });
-  document.getElementById('tab-lista').classList.toggle('active', tab==='lista');
-  document.getElementById('tab-form').classList.toggle('active',  tab==='form');
+  const painel = ABAS_CADASTRO.includes(tab) ? 'cadastro' : tab;
+  document.querySelectorAll('.modal-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+  ['lista', 'form', 'cadastro'].forEach(p => document.getElementById('tab-' + p).classList.toggle('active', p === painel));
   esconderAlerta();
-  if (tab === 'lista') carregarLista();
-  if (tab === 'form' && !document.getElementById('formId').value) limparForm();
+  const titulo = document.getElementById('modalTitle');
+  if (tab === 'lista') { titulo.textContent = 'Cadastrar'; carregarLista(); }
+  if (tab === 'form') {
+    if (!document.getElementById('formId').value) limparForm();
+    carregarOpcoes().then(_atualizarSelects);
+  }
+  if (painel === 'cadastro') { titulo.textContent = 'Cadastrar'; abrirCadastro(tab); }
+}
+
+// Atualiza as opções dos <select> sem perder o que a pessoa já escolheu; se o formulário
+// ainda estava intacto, a "foto" do aviso de descarte acompanha.
+function _atualizarSelects() {
+  const sujo = temAlteracoes('impressora', 'tab-form');
+  preencherSelects();
+  if (!sujo) marcarLimpo('impressora', 'tab-form');
 }
 
 // ─── Lista ───────────────────────────────────────────
@@ -52,7 +67,7 @@ export async function carregarLista() {
           <div class="pr-sub">
             <span>${esc(imp.ip)}</span>
             ${imp.modelo?`<span>${esc(imp.modelo)}</span>`:''}
-            ${imp.setor?`<span>${esc(imp.setor)}</span>`:''}
+            ${imp.departamento?`<span>${esc(imp.departamento)}</span>`:''}
             ${imp.empresa?`<span class="pr-empresa">${esc(imp.empresa)}</span>`:''}
             ${imp.tipo==='etiqueta'?'<span style="color:var(--accent)">🏷️ Etiqueta</span>':''}
           </div>
@@ -84,10 +99,8 @@ export function limparForm() {
   document.getElementById('formId').value      = '';
   document.getElementById('fNome').value       = '';
   document.getElementById('fIp').value         = '';
-  document.getElementById('fModelo').value     = '';
+  preencherSelects({ empresas: '', departamentos: '', modelos: '' });
   document.getElementById('fCommunity').value  = 'public';
-  document.getElementById('fSetor').value      = '';
-  document.getElementById('fEmpresa').value    = '';
   document.getElementById('fSerial').value     = '';
   document.getElementById('fMac').value        = '';
   document.getElementById('fTipo').value       = 'toner';
@@ -96,7 +109,7 @@ export function limparForm() {
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">' +
     '<path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/>' +
     '<polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Salvar';
-  document.getElementById('modalTitle').textContent = 'Gerenciar Impressoras';
+  document.getElementById('modalTitle').textContent = 'Cadastrar';
   marcarLimpo('impressora', 'tab-form');
 }
 
@@ -118,13 +131,12 @@ export async function editarImpressora(id) {
     if (res.status === 401) { estado._isAutenticado = false; fecharModal(); exigirAuth(() => editarImpressora(id)); return; }
     if (!res.ok) throw new Error('Não encontrada');
     const imp = await res.json();
+    await carregarOpcoes();
+    preencherSelects({ empresas: imp.empresa || '', departamentos: imp.departamento || '', modelos: imp.modelo || '' });
     document.getElementById('formId').value      = imp.id;
     document.getElementById('fNome').value       = imp.nome || '';
     document.getElementById('fIp').value         = imp.ip || '';
-    document.getElementById('fModelo').value     = imp.modelo || '';
     document.getElementById('fCommunity').value  = imp.community || 'public';
-    document.getElementById('fSetor').value      = imp.setor || '';
-    document.getElementById('fEmpresa').value    = imp.empresa || '';
     document.getElementById('fSerial').value     = imp.serial || '';
     document.getElementById('fMac').value        = imp.mac || '';
     document.getElementById('fTipo').value       = imp.tipo || 'toner';
@@ -132,8 +144,9 @@ export async function editarImpressora(id) {
     document.getElementById('modalTitle').textContent = `✏️ Editando: ${imp.nome}`;
     marcarLimpo('impressora', 'tab-form');
     estado.tabAtual = 'form';
-    document.querySelectorAll('.modal-tab').forEach((t, i) => t.classList.toggle('active', i===1));
+    document.querySelectorAll('.modal-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === 'form'));
     document.getElementById('tab-lista').classList.remove('active');
+    document.getElementById('tab-cadastro').classList.remove('active');
     document.getElementById('tab-form').classList.add('active');
     esconderAlerta();
   } catch(e) {
@@ -145,7 +158,7 @@ export async function editarImpressora(id) {
 function _formSujo() { return estado.tabAtual === 'form' && temAlteracoes('impressora', 'tab-form'); }
 
 export function tentarMudarTab(tab) {
-  if (tab === 'lista' && _formSujo()) {
+  if (tab !== 'form' && _formSujo()) {
     if (!confirmarDescarte('impressora', 'tab-form')) return;
     limparForm();
   }
@@ -175,10 +188,10 @@ export async function salvarImpressora() {
   const dados = {
     nome:      document.getElementById('fNome').value.trim(),
     ip:        document.getElementById('fIp').value.trim(),
-    modelo:    document.getElementById('fModelo').value.trim(),
+    modelo:    document.getElementById('fModelo').value,
     community: document.getElementById('fCommunity').value.trim() || 'public',
-    setor:     document.getElementById('fSetor').value.trim(),
-    empresa:   document.getElementById('fEmpresa').value.trim(),
+    departamento: document.getElementById('fDepartamento').value,
+    empresa:   document.getElementById('fEmpresa').value,
     serial:    document.getElementById('fSerial').value.trim(),
     mac:       document.getElementById('fMac').value.trim(),
     tipo:      document.getElementById('fTipo').value || 'toner',

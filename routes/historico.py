@@ -30,7 +30,7 @@ def historico_impressora(id_):
             "id":     imp["id"],
             "nome":   imp["nome"],
             "modelo": imp["modelo"],
-            "setor":  imp["setor"],
+            "departamento": imp["departamento"],
         },
         "leituras":         leituras,
         "total":            len(leituras),

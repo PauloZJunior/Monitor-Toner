@@ -1,6 +1,7 @@
 """database/impressoras.py — cadastro de impressoras e importação do JSON antigo."""
 import os
 from database import get_conn
+from database.cadastros import canonico
 
 
 # ── IMPRESSORAS ───────────────────────────────────────
@@ -9,7 +10,7 @@ def listar_impressoras(apenas_ativas=True):
         q = "SELECT * FROM impressoras"
         if apenas_ativas:
             q += " WHERE ativo = 1"
-        q += " ORDER BY empresa, setor, nome"
+        q += " ORDER BY empresa, departamento, nome"
         return [dict(r) for r in conn.execute(q).fetchall()]
 
 
@@ -25,18 +26,28 @@ def buscar_por_ip(ip):
         return dict(r) if r else None
 
 
+def _listas(conn, dados):
+    """Empresa, departamento e modelo sempre com a grafia da lista (e entram nela se forem novos)."""
+    return {
+        "empresa":      canonico(conn, "empresas",      dados.get("empresa", "")),
+        "departamento": canonico(conn, "departamentos", dados.get("departamento", "")),
+        "modelo":       canonico(conn, "modelos",       dados.get("modelo", "")),
+    }
+
+
 def criar_impressora(dados):
     with get_conn() as conn:
+        listas = _listas(conn, dados)
         cur = conn.execute("""
-            INSERT INTO impressoras (nome,ip,modelo,tipo,setor,empresa,serial,mac,community)
-            VALUES (:nome,:ip,:modelo,:tipo,:setor,:empresa,:serial,:mac,:community)
+            INSERT INTO impressoras (nome,ip,modelo,tipo,departamento,empresa,serial,mac,community)
+            VALUES (:nome,:ip,:modelo,:tipo,:departamento,:empresa,:serial,:mac,:community)
         """, {
             "nome":      dados.get("nome","").strip(),
             "ip":        dados.get("ip","").strip(),
-            "modelo":    dados.get("modelo","").strip(),
+            "modelo":    listas["modelo"],
             "tipo":      dados.get("tipo","toner").strip() or "toner",
-            "setor":     dados.get("setor","").strip(),
-            "empresa":   dados.get("empresa","").strip(),
+            "departamento": listas["departamento"],
+            "empresa":   listas["empresa"],
             "serial":    dados.get("serial","").strip(),
             "mac":       dados.get("mac","").strip(),
             "community": dados.get("community","public").strip(),
@@ -47,10 +58,11 @@ def criar_impressora(dados):
 
 def atualizar_impressora(id_, dados):
     with get_conn() as conn:
+        listas = _listas(conn, dados)
         conn.execute("""
             UPDATE impressoras SET
                 nome=:nome, ip=:ip, modelo=:modelo, tipo=:tipo,
-                setor=:setor, empresa=:empresa, serial=:serial,
+                departamento=:departamento, empresa=:empresa, serial=:serial,
                 mac=:mac, community=:community, ativo=:ativo,
                 editado_em=datetime('now','localtime')
             WHERE id=:id
@@ -58,10 +70,10 @@ def atualizar_impressora(id_, dados):
             "id":        id_,
             "nome":      dados.get("nome","").strip(),
             "ip":        dados.get("ip","").strip(),
-            "modelo":    dados.get("modelo","").strip(),
+            "modelo":    listas["modelo"],
             "tipo":      dados.get("tipo","toner").strip() or "toner",
-            "setor":     dados.get("setor","").strip(),
-            "empresa":   dados.get("empresa","").strip(),
+            "departamento": listas["departamento"],
+            "empresa":   listas["empresa"],
             "serial":    dados.get("serial","").strip(),
             "mac":       dados.get("mac","").strip(),
             "community": dados.get("community","public").strip(),
@@ -87,6 +99,8 @@ def salvar_dados_descobertos(lote):
         for imp_id, dados in lote:
             for campo in campos:
                 valor = (dados or {}).get(campo)
+                if valor and campo == "modelo":
+                    valor = canonico(conn, "modelos", valor)      # entra na lista de modelos, sem variações
                 if valor:
                     conn.execute(
                         f"UPDATE impressoras SET {campo}=? "
@@ -115,6 +129,8 @@ def importar_json(caminho_json):
         if not isinstance(imp, dict):
             continue
         imp = {k: ("" if v is None else str(v)) for k, v in imp.items()}
+        if "setor" in imp and not imp.get("departamento"):      # nome do campo no formato antigo
+            imp["departamento"] = imp["setor"]
         if "serie" in imp and not imp.get("serial"):          # nome do campo no formato antigo
             imp["serial"] = imp["serie"]
         if not imp.get("nome", "").strip() or not imp.get("ip", "").strip():

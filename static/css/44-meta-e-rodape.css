@@ -13,5 +13,5 @@
 /* FOOTER */
 .card-footer{display:flex;justify-content:space-between;align-items:center;padding-top:.6rem;border-top:1px solid var(--border);gap:.5rem;}
 .card-model{font-size:.76rem;color:var(--text3);}
-.card-setor{font-size:.74rem;font-weight:500;color:var(--text2);background:var(--bg3);padding:.16rem .5rem;border-radius:999px;border:1px solid var(--border);}
+.card-departamento{font-size:.74rem;font-weight:500;color:var(--text2);background:var(--bg3);padding:.16rem .5rem;border-radius:999px;border:1px solid var(--border);}
 

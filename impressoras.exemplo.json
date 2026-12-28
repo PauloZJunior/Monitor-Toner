@@ -6,7 +6,7 @@
         "tipo": "toner",
         "serial": "",
         "mac": "",
-        "setor": "Recepcao",
+        "departamento": "Recepcao",
         "community": "public",
         "empresa": "Minha Empresa"
     },
@@ -17,7 +17,7 @@
         "tipo": "etiqueta",
         "serial": "",
         "mac": "",
-        "setor": "Expedicao",
+        "departamento": "Expedicao",
         "community": "public",
         "empresa": "Minha Empresa"
     }

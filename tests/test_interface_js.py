@@ -10,11 +10,11 @@ pytestmark = precisa_node
 
 
 DADOS = """[
- {nome:'Zeta', percentual:50, cor_status:'ok',      status:'online', setor:'RH',  empresa:'B'},
- {nome:'alfa', percentual:5,  cor_status:'critico', status:'online', setor:'TI',  empresa:'A'},
- {nome:'Beta', percentual:null,cor_status:'offline', status:'offline',setor:'',    empresa:''},
- {nome:'Gama', percentual:20, cor_status:'baixo',   status:'online', setor:'TI',  empresa:'A'},
- {nome:'Delta',percentual:90, cor_status:'ok',      status:'online', setor:'RH',  empresa:'B'}]"""
+ {nome:'Zeta', percentual:50, cor_status:'ok',      status:'online', departamento:'RH',  empresa:'B'},
+ {nome:'alfa', percentual:5,  cor_status:'critico', status:'online', departamento:'TI',  empresa:'A'},
+ {nome:'Beta', percentual:null,cor_status:'offline', status:'offline',departamento:'',    empresa:''},
+ {nome:'Gama', percentual:20, cor_status:'baixo',   status:'online', departamento:'TI',  empresa:'A'},
+ {nome:'Delta',percentual:90, cor_status:'ok',      status:'online', departamento:'RH',  empresa:'B'}]"""
 
 
 def nomes(modo):
@@ -30,9 +30,9 @@ def test_ordenacao_por_toner_deixa_sem_leitura_no_fim():
     assert nomes("toner_desc") == ["Delta", "Zeta", "Gama", "alfa", "Beta"]
 
 
-def test_ordenacao_por_nome_setor_empresa_ignora_maiusculas():
+def test_ordenacao_por_nome_departamento_empresa_ignora_maiusculas():
     assert nomes("nome") == ["alfa", "Beta", "Delta", "Gama", "Zeta"]
-    assert nomes("setor")[0] == "Beta"            # setor vazio primeiro
+    assert nomes("departamento")[0] == "Beta"            # departamento vazio primeiro
     assert nomes("empresa")[:3] == ["Beta", "alfa", "Gama"]
 
 
@@ -43,13 +43,13 @@ def test_ordenacao_padrao_mantem_ordem_e_nao_altera_a_lista_original():
 
 def test_preferencias_sao_salvas_e_restauradas():
     r = rodar("""(run,c)=>{
-        filtrarStatus('critico'); filtrarTipo('etiqueta'); filtrarEmpresa('Acme'); filtrarModelo('Samsung M4070FR'); ordenarPor('toner_asc');
+        filtrarStatus('critico'); filtrarTipo('etiqueta'); filtrarEmpresa('Acme'); filtrarModelo('Samsung M4070FR'); filtrarDepartamento('TI'); ordenarPor('toner_asc');
         const salvo = JSON.parse(c.store.prefsPainel);
         run("Object.assign(estado, {filtroStatus:'todos', filtroEmpresa:null, filtroTipo:null, filtroModelo:null, ordenacao:'padrao'})");
         carregarPrefs();
         return [salvo, run('[estado.filtroStatus,estado.filtroEmpresa,estado.filtroTipo,estado.ordenacao,estado.filtroModelo]'), c.els.selOrdem.value, c.els.selStatus.value]
     }""")
-    assert r[0] == {"status": "critico", "empresa": "Acme", "tipo": "etiqueta", "modelo": "Samsung M4070FR", "ordem": "toner_asc"}
+    assert r[0] == {"status": "critico", "empresa": "Acme", "tipo": "etiqueta", "modelo": "Samsung M4070FR", "departamento": "TI", "ordem": "toner_asc"}
     assert r[1] == ["critico", "Acme", "etiqueta", "toner_asc", "Samsung M4070FR"] and r[2:] == ["toner_asc", "critico"]
 
 
@@ -178,7 +178,7 @@ def test_url_com_filtros_e_lida_e_montada_sem_perder_outros_parametros():
         montarQuery('?tv=1&empresa=Velha', {status:'baixo', empresa:'A&B', tipo:null, modelo:'Samsung M4070FR', ordem:'nome', q:'sala 2'}),
     ]""")
     assert r[0] is None and r[1] is None
-    assert r[2] == {"status": "critico", "empresa": "Acme", "tipo": None, "modelo": "Samsung M4070FR", "ordem": "nome", "q": "sala"}
+    assert r[2] == {"status": "critico", "empresa": "Acme", "departamento": None, "tipo": None, "modelo": "Samsung M4070FR", "ordem": "nome", "q": "sala"}
     assert r[3] == "?tv=1"                                              # padrão = nada na URL; tv=1 preservado
     assert r[4] == "?tv=1&status=baixo&empresa=A%26B&modelo=Samsung+M4070FR&ordem=nome&q=sala+2"
 
@@ -228,3 +228,34 @@ def test_descarte_so_pergunta_se_algo_mudou():
         marcarLimpo('t', 'form');
         return [igual, mudou, perguntas.length, temAlteracoes('nunca-marcado', 'form')] }""")
     assert r == [True, False, 1, False]
+
+
+def test_url_leva_o_filtro_de_departamento_e_ele_limpa_junto_com_os_outros():
+    r = rodar("""(run,c)=>{
+        const lido = lerFiltrosDaUrl('?departamento=Financeiro');
+        const q = montarQuery('', {status:'todos', empresa:null, departamento:'Operacional', tipo:null, modelo:null, ordem:'padrao', q:''});
+        filtrarDepartamento('TI');
+        const antes = run('estado.filtroDepartamento');
+        limparFiltros();
+        return [lido.departamento, q, antes, run('estado.filtroDepartamento')]
+    }""")
+    assert r == ["Financeiro", "?departamento=Operacional", "TI", None]
+
+
+def test_filtro_de_departamento_nao_mostra_quem_e_de_outro_e_a_lista_descarta_o_que_sumiu():
+    r = rodar("""(run,c)=>{
+        run("estado.todosOsDados = " + JSON.stringify(%s));
+        filtrarDepartamento('TI');
+        popularDepartamentos([{departamento:'RH'},{departamento:'<i>x</i>'}]);
+        return [run('estado.filtroDepartamento'), c.els.selDepartamento.innerHTML]
+    }""" % DADOS)
+    assert r[0] is None and "&lt;i&gt;" in r[1] and "<i>x" not in r[1]
+
+
+def test_cartoes_do_resumo_filtram_online_atencao_e_offline():
+    r = rodar("""(run,c)=>{
+        run("estado.todosOsDados = " + JSON.stringify(%s));
+        const cont = st => { filtrarStatus(st); return c.els.grid.innerHTML.match(/class="card /g)?.length ?? 0; };
+        return [cont('todos'), cont('online'), cont('atencao'), cont('offline'), c.els.selStatus.value]
+    }""" % DADOS)
+    assert r[:4] == [5, 4, 2, 1] and r[4] == "offline"

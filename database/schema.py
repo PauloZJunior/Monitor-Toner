@@ -1,5 +1,6 @@
 """database/schema.py — criação das tabelas e migrações silenciosas."""
 from database import get_conn
+from database.cadastros import criar_tabelas, normalizar_existentes
 
 
 def init_db():
@@ -14,7 +15,7 @@ def init_db():
                 ip         TEXT    NOT NULL UNIQUE,
                 modelo     TEXT    DEFAULT '',
                 tipo       TEXT    DEFAULT 'toner',
-                setor      TEXT    DEFAULT '',
+                departamento TEXT  DEFAULT '',
                 empresa    TEXT    DEFAULT '',
                 serial     TEXT    DEFAULT '',
                 mac        TEXT    DEFAULT '',
@@ -80,6 +81,7 @@ def init_db():
                 ultimo_login   TEXT
             )
         """)
+        criar_tabelas(conn)            # listas de empresas, departamentos e modelos
         conn.commit()
 
         # Migrações silenciosas para bancos já existentes
@@ -95,3 +97,19 @@ def init_db():
                 conn.commit()
             except Exception:
                 pass  # coluna já existe — ignora
+
+        # "Setor" virou "Departamento": coluna nova; os setores antigos são descartados (decisão do dono do
+        # painel: serão recadastrados pelas listas). Roda uma vez, quando a coluna ainda não existe.
+        colunas = {r["name"] for r in conn.execute("PRAGMA table_info(impressoras)")}
+        if "departamento" not in colunas:
+            conn.execute("ALTER TABLE impressoras ADD COLUMN departamento TEXT DEFAULT ''")
+        if "setor" in colunas:
+            try:
+                conn.execute("ALTER TABLE impressoras DROP COLUMN setor")      # SQLite 3.35+
+            except Exception:
+                conn.execute("UPDATE impressoras SET departamento=''")          # coluna antiga fica sem uso
+        conn.commit()
+
+        # Empresas e modelos que já estão nas impressoras entram nas listas, sem duplicar grafias
+        normalizar_existentes(conn)
+        conn.commit()
