@@ -20,7 +20,7 @@ Feito para ambientes com múltiplas impressoras de fabricantes diferentes (Samsu
 - **Impressoras de etiqueta**: monitoradas só por conectividade (TCP nas portas comuns de impressão, com fallback ICMP/SNMP), já que normalmente não expõem nível de suprimento.
 - **Histórico e previsão**: guarda leituras no SQLite e estima em quantos dias o toner deve acabar, por regressão linear simples sobre as últimas leituras.
 - **Notificações**: e-mail (SMTP/TLS) e webhook (Microsoft Teams, Slack ou genérico), com controle de nível de alerta e intervalo mínimo entre avisos (evita spam).
-- **Filtros** por status, empresa, **modelo** (com a quantidade de cada um), tipo e busca. Ficam na URL (`?empresa=Acme&modelo=...&q=...`): dá para mandar um link já filtrado ou abrir a TV numa empresa. Com filtro ligado aparecem "Mostrando 12 de 41" e o botão **Limpar filtros**.
+- **Filtros** no botão **Filtrar** (status, empresa, departamento, **modelo** com a quantidade de cada um e tipo) e busca na barra. Os **cartões do resumo** (Total, Online, Crítico/Baixo, Offline) também filtram ao clicar, e o título "Monitor de Toner" recarrega a página. Os filtros ficam na URL (`?empresa=Acme&departamento=TI&modelo=...&q=...`): dá para mandar um link já filtrado ou abrir a TV numa empresa. Com filtro ligado aparecem "Mostrando 12 de 41" e o botão **Limpar filtros**.
 - **Exportação CSV** do status atual; com filtros ligados, o botão Exportar leva só as impressoras que estão na tela (`/api/exportar/csv?ids=1,2,3`).
 - **Formulários protegidos**: clicar fora das janelas de cadastro, usuários e alertas não as fecha, e fechar com campos alterados e não salvos pergunta antes de descartar.
 - **"Despertar" impressoras** — tenta reativar equipamentos em modo de economia de energia.
@@ -84,7 +84,7 @@ Monitor-Toner/
 ├── templates/
 │   ├── index.html                  # Esqueleto da página: só os {% include %} dos parciais
 │   └── partials/                   # cabecalho, resumo, barra-ferramentas, grade, scripts...
-│       └── modais/                 # gerenciar (lista + formulário), confirmar, senha, historico, notificacoes (geral/e-mail/webhook)
+│       └── modais/                 # cadastrar (lista + formulário + listas de empresas/departamentos/modelos), confirmar, senha, historico, notificacoes (geral/e-mail/webhook)
 ├── scripts/auto-update.sh          # Deploy no servidor (chamado pelo GitHub Actions)
 └── docker-compose.yml
 ```
@@ -128,7 +128,11 @@ Acesse em `http://localhost:5000`.
 
 ### Cadastrando impressoras
 
-Pelo botão **Gerenciar** no painel (requer o papel **Editor** ou **Administrador**). Campos: nome, IP, modelo, tipo (`toner` ou `etiqueta`), setor, empresa, número de série, MAC e community SNMP (padrão `public`).
+Pelo botão **Cadastrar** no painel (requer o papel **Editor** ou **Administrador**). Abas: **Impressoras** (lista), **Nova impressora**, **Empresas**, **Departamentos** e **Modelos**.
+
+Empresa, departamento e modelo da impressora são **escolhidos em listas** (dropdown), não digitados: assim "OPERACIONAL", "Operacional" e "Operacao" são o mesmo item e os filtros ficam limpos. Cada lista permite adicionar, **renomear** (as impressoras acompanham o novo nome) e **excluir** (se há impressoras usando, pede confirmação e elas ficam sem o valor). Os modelos descobertos por SNMP entram na lista de modelos sozinhos. Os outros campos da impressora: nome, IP, tipo (`toner` ou `etiqueta`), número de série, MAC e community SNMP (padrão `public`).
+
+> O antigo campo **setor** virou **departamento**. Ao atualizar, os valores antigos de setor são descartados (a lista de departamentos começa vazia) e as empresas/modelos já cadastrados são importados para as listas, juntando grafias repetidas.
 
 O fabricante é detectado automaticamente a partir do texto digitado em "Modelo" (procura por `brother`, `ricoh` ou `epson`; qualquer outro texto cai no modo padrão/Samsung via Printer-MIB).
 
@@ -176,6 +180,10 @@ O papel e o bloqueio são conferidos a cada pedido: bloquear, excluir ou rebaixa
 | POST   | `/gerenciar/impressoras` 🔒      | Cadastra impressora                             |
 | PUT    | `/gerenciar/impressoras/<id>` 🔒 | Atualiza impressora                             |
 | DELETE | `/gerenciar/impressoras/<id>` 🔒 | Remove impressora                               |
+| GET    | `/gerenciar/cadastros/<tipo>` 🔒 | Itens da lista (`empresas`, `departamentos` ou `modelos`), com quantas impressoras usam cada um |
+| POST   | `/gerenciar/cadastros/<tipo>` 🔒 | Adiciona item (`{"nome": ...}`); nome repetido (mesmo com outra caixa/acento) dá 409 |
+| PUT    | `/gerenciar/cadastros/<tipo>/<id>` 🔒 | Renomeia; as impressoras acompanham         |
+| DELETE | `/gerenciar/cadastros/<tipo>/<id>` 🔒 | Exclui; em uso dá 409 e exige `?forcar=1`   |
 | GET    | `/historico/impressoras/<id>`   | Histórico detalhado + previsão de esgotamento   |
 | GET    | `/notificacao/config` 🔒        | Retorna configuração de notificações            |
 | GET    | `/metrics` 🔒                   | Métricas Prometheus (sessão admin ou `METRICS_TOKEN`) |

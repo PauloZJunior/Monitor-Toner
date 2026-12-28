@@ -23,8 +23,11 @@ export function aplicarPermissoes() {
   const badge = document.getElementById('authBadge');
   badge.classList.toggle('visible', estado._isAutenticado);
   if (estado._usuario) {
+    const nome  = estado._usuario.nome || estado._usuario.usuario;
+    const papel = PAPEL_ROTULO[estado._usuario.papel] || estado._usuario.papel;
+    // quando o nome já é o próprio papel ("Administrador"), não repete
     document.getElementById('authNome').textContent =
-      `${estado._usuario.nome || estado._usuario.usuario} · ${PAPEL_ROTULO[estado._usuario.papel] || estado._usuario.papel}`;
+      (nome || '').toLowerCase() === (papel || '').toLowerCase() ? papel : `${nome} · ${papel}`;
   }
 }
 

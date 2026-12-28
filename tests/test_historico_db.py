@@ -128,7 +128,7 @@ def test_email_escapa_html(monkeypatch):
     monkeypatch.setattr(notificacao, "_deobfuscar_senha", lambda s: "x")
     cfg = {"email_destinos": "a@b.c", "email_usuario": "u@b.c", "email_senha": "tok",
            "email_smtp": "smtp.x", "email_porta": "587", "email_tls": "1"}
-    imp = {"nome": "<script>alert(1)</script>", "ip": "1.1.1.1", "modelo": "m", "setor": "s",
+    imp = {"nome": "<script>alert(1)</script>", "ip": "1.1.1.1", "modelo": "m", "departamento": "s",
            "percentual": 5, "cor_status": "critico"}
     ok, _ = notificacao._enviar_email(cfg, "t", "d", imp, 5)
     assert ok

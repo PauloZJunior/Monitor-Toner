@@ -7,6 +7,7 @@ export const estado = {
   filtroEmpresa: null,
   filtroTipo: null,
   filtroModelo: null,
+  filtroDepartamento: null,
   ordenacao: 'padrao',
   modoTV: false,
   ultimaCarga: 0, // Date.now() da última resposta do servidor

@@ -40,6 +40,8 @@ def servidor(tmp_path_factory):
                                      "modelo": "Samsung M4070FR"})
     for pct in (90, 80, 70, 60, 50):                      # histórico para o gráfico e o sparkline
         database.salvar_historico(hid, pct, "ok", 12)
+    from modules import poller
+    poller._estado.update(payload=None, ts=0.0)           # nada de leitura em cache de outros testes
     srv = make_server("127.0.0.1", 0, app_mod.app, threaded=True)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{srv.server_port}"
@@ -73,6 +75,13 @@ def entrar(pg, usuario, senha):
 def sair(pg):
     pg.click("#btnLogout")
     pg.wait_for_selector("#authModal:not(.hidden)")
+
+
+def filtro(pg, seletor, valor):
+    """Os filtros ficam num painel que abre pelo botão Filtrar."""
+    if not pg.locator("#painelFiltros").is_visible():
+        pg.click("#btnFiltros")
+    pg.select_option(seletor, valor)
 
 
 def visivel(pg, seletor):
@@ -192,31 +201,31 @@ def test_demais_telas_do_painel(pagina):
     # filtros e busca
     total = pg.locator("#grid > *").count()
     assert total >= 2
-    pg.select_option("#selTipo", "toner")
+    filtro(pg, "#selTipo", "toner")
     expect(pg.locator("#grid")).to_contain_text("Toner Historico")
     expect(pg.locator("#grid")).not_to_contain_text("Impressora Teste")
-    pg.select_option("#selTipo", "")
-    pg.select_option("#selEmpresa", "Acme")
+    filtro(pg, "#selTipo", "")
+    filtro(pg, "#selEmpresa", "Acme")
     expect(pg.locator("#grid")).not_to_contain_text("Impressora Teste")
-    pg.select_option("#selEmpresa", "")
+    filtro(pg, "#selEmpresa", "")
     pg.fill("#searchBox", "zzzz")
     expect(pg.locator("#grid")).not_to_contain_text("Toner Historico")
     pg.fill("#searchBox", "")
     pg.select_option("#selOrdem", "nome")
     expect(pg.locator("#grid")).to_contain_text("Toner Historico")
     # as preferências ficam salvas entre visitas
-    pg.select_option("#selStatus", "offline")
+    filtro(pg, "#selStatus", "offline")
     pg.reload()
     pg.wait_for_selector("#authModal", state="attached")
     assert pg.input_value("#selStatus") == "offline"
-    pg.select_option("#selStatus", "todos")
+    filtro(pg, "#selStatus", "todos")
 
     # filtro por modelo
     expect(pg.locator("#selModelo option", has_text="Samsung M4070FR (1)")).to_have_count(1)
-    pg.select_option("#selModelo", "Samsung M4070FR")
+    filtro(pg, "#selModelo", "Samsung M4070FR")
     expect(pg.locator("#grid")).to_contain_text("Toner Historico")
     expect(pg.locator("#grid")).not_to_contain_text("Impressora Teste")
-    pg.select_option("#selModelo", "")
+    filtro(pg, "#selModelo", "")
 
     # janelas com formulário não fecham ao clicar no fundo
     for abrir, fundo in (("#btnGerenciar", "#modalBackdrop"), ("#btnUsuarios", "#usuariosBackdrop"),
@@ -272,9 +281,17 @@ def test_filtros_na_url_contador_limpar_e_aviso_de_alteracoes(pagina):
     entrar(pg, "admin", "admin123")
     pg.wait_for_selector("text=Toner Historico")
 
+    # o painel pode ter aberto com a lista em cache de antes da exclusão do teste anterior: atualiza e espera
+    for _ in range(12):
+        pg.click("#btnRefresh")
+        pg.wait_for_timeout(500)
+        if pg.inner_text("#s-total").strip() == "2":
+            break
+    expect(pg.locator("#s-total")).to_have_text("2")
+
     # contador e botão só aparecem com filtro; a URL acompanha os filtros
     assert not visivel(pg, "#contadorFiltro") and not visivel(pg, "#btnLimparFiltros")
-    pg.select_option("#selModelo", "Samsung M4070FR")
+    filtro(pg, "#selModelo", "Samsung M4070FR")
     expect(pg.locator("#contadorFiltro")).to_have_text("Mostrando 1 de 2")
     assert "modelo=Samsung+M4070FR" in pg.url
     assert pg.get_attribute("#btnExportar", "href").startswith("/api/exportar/csv?ids=")
@@ -323,7 +340,10 @@ def test_filtros_na_url_contador_limpar_e_aviso_de_alteracoes(pagina):
     assert pg.input_value("#uUsuario") == ""
     pg.click("#btnFecharUsuarios")
 
-    pg.click("#btnNotificacoes"); pg.wait_for_selector("#notifModalBackdrop:not(.hidden)")
+    with pg.expect_response(lambda r: "/notific" in r.url and r.request.method == "GET"):
+        pg.click("#btnNotificacoes")                   # a janela carrega a configuração e marca "limpo" ao terminar
+    pg.wait_for_selector("#notifModalBackdrop:not(.hidden)")
+    pg.wait_for_timeout(300)
     pg.fill("#nSmtp", "smtp.exemplo.com")
     aceitar["sim"] = False
     pg.click("#btnCancelarNotificacoes")
@@ -332,3 +352,58 @@ def test_filtros_na_url_contador_limpar_e_aviso_de_alteracoes(pagina):
     pg.click("#btnCancelarNotificacoes")
     assert not visivel(pg, "#notifModalBackdrop")
     assert erros_de_rede_esperados(pg.erros) == [], pg.erros
+
+
+def test_cadastrar_listas_dropdowns_cartoes_e_titulo(pagina):
+    pg = pagina
+    entrar(pg, "admin", "admin123")
+    pg.wait_for_selector("text=Toner Historico")
+    assert "Cadastrar" in pg.inner_text("#btnGerenciar")
+
+    # cartões do resumo filtram
+    pg.click(".summary-item.s-offline")
+    expect(pg.locator(".summary-item.s-offline")).to_have_attribute("aria-pressed", "true")
+    assert "status=offline" in pg.url
+    pg.click(".summary-item.s-total")
+    assert "status=" not in pg.url
+
+    # cadastra um departamento (sem repetir por maiúscula) e usa no formulário
+    pg.click("#btnGerenciar")
+    pg.click("#tabBtnDepartamentos")
+    pg.fill("#cadastroNovo", "OPERACIONAL")
+    pg.keyboard.press("Enter")
+    pg.wait_for_selector("#cadastroLista :text('OPERACIONAL')")
+    pg.fill("#cadastroNovo", "Operacional")
+    pg.keyboard.press("Enter")
+    pg.wait_for_selector("#modalAlert.alert-danger")
+    assert pg.locator("#cadastroLista .printer-row").count() == 1
+
+    pg.click("#tabBtnForm")
+    pg.fill("#fNome", "Com departamento"); pg.fill("#fIp", "192.0.2.77")
+    pg.select_option("#fTipo", "etiqueta")
+    expect(pg.locator("#fDepartamento option", has_text="OPERACIONAL")).to_have_count(1)
+    pg.select_option("#fDepartamento", "OPERACIONAL")
+    pg.click("#btnSalvar")
+    pg.wait_for_selector("#modalAlert.alert-success")
+
+    # excluir item em uso pede confirmação com a contagem
+    textos = []
+    pg.on("dialog", lambda d: (textos.append(d.message), d.accept()))
+    pg.click("#tabBtnDepartamentos")
+    pg.wait_for_selector("#cadastroLista :text('1 impressora')")
+    pg.locator("#cadastroLista .printer-row").locator("[data-acao=cad-excluir]").click()
+    pg.wait_for_selector("#cadastroLista .printer-row", state="detached")
+    assert "1 impressora" in textos[0]
+    pg.click("#btnFecharModal")
+
+    # deixa o banco como estava para os outros testes
+    import database
+    for i in database.listar_impressoras(apenas_ativas=False):
+        if i["nome"] == "Com departamento":
+            database.excluir_impressora(i["id"])
+
+    # título atualiza a página
+    pg.click("#tituloHome")
+    pg.wait_for_selector("text=Toner Historico")
+    # o 409 é a recusa do nome repetido, provocada de propósito
+    assert [e for e in erros_de_rede_esperados(pg.erros) if "409" not in e] == [], pg.erros

@@ -150,7 +150,7 @@ def _novo_resultado(impressora):
         "ip":        ip,
         "modelo":    impressora.get("modelo", ""),
         "tipo":      impressora.get("tipo", "toner") or "toner",
-        "setor":     impressora.get("setor", ""),
+        "departamento": impressora.get("departamento", ""),
         "empresa":   impressora.get("empresa", ""),
         "serial":    impressora.get("serial") or None,
         "mac":       impressora.get("mac") or None,
@@ -291,6 +291,6 @@ def consultar_todas(impressoras):
                 resultados.append(_resultado_falha(futures[f]))
     ordem = {"critico": 0, "baixo": 1, "medio": 2, "ok": 3, "sem_dados": 4, "offline": 5}
     resultados.sort(key=lambda x: (
-        ordem.get(x["cor_status"], 9), x.get("empresa", ""), x.get("setor", ""), x.get("nome", "")
+        ordem.get(x["cor_status"], 9), x.get("empresa", ""), x.get("departamento", ""), x.get("nome", "")
     ))
     return resultados

@@ -102,7 +102,7 @@ def _montar_mensagem(impressora, percentual):
     nivel = NIVEL_LABEL.get(impressora.get("cor_status",""), "ALERTA")
     nome  = impressora.get("nome","")
     ip    = impressora.get("ip","")
-    setor = impressora.get("setor","") or ""
+    departamento = impressora.get("departamento","") or ""
     modelo= impressora.get("modelo","") or ""
     pct   = f"{percentual}%" if percentual is not None else "desconhecido"
 
@@ -111,7 +111,7 @@ def _montar_mensagem(impressora, percentual):
         f"Impressora: {nome}\n"
         f"IP: {ip}\n"
         f"Modelo: {modelo}\n"
-        f"Setor: {setor}\n"
+        f"Departamento: {departamento}\n"
         f"Nível de toner: {pct}\n"
         f"Status: {nivel}"
     )
@@ -155,7 +155,7 @@ def _enviar_email(cfg, titulo, detalhe, impressora, percentual):
               <tr><td style="padding:.4rem 0;color:#555;width:40%">Impressora</td><td style="font-weight:600">{escape(str(impressora.get('nome','')))}</td></tr>
               <tr><td style="padding:.4rem 0;color:#555">IP</td><td style="font-family:monospace">{escape(str(impressora.get('ip','')))}</td></tr>
               <tr><td style="padding:.4rem 0;color:#555">Modelo</td><td>{escape(str(impressora.get('modelo','') or '—'))}</td></tr>
-              <tr><td style="padding:.4rem 0;color:#555">Setor</td><td>{escape(str(impressora.get('setor','') or '—'))}</td></tr>
+              <tr><td style="padding:.4rem 0;color:#555">Departamento</td><td>{escape(str(impressora.get('departamento','') or '—'))}</td></tr>
               <tr><td style="padding:.4rem 0;color:#555">Nível</td>
                   <td><div style="background:#ddd;border-radius:4px;height:12px;width:100%;margin-top:4px">
                     <div style="background:{cor_barra};width:{pct_val}%;height:100%;border-radius:4px"></div>
@@ -278,7 +278,7 @@ def _enviar_webhook(cfg, titulo, detalhe, impressora, percentual):
                         {"name": "Impressora", "value": impressora.get("nome","")},
                         {"name": "IP",         "value": impressora.get("ip","")},
                         {"name": "Modelo",     "value": impressora.get("modelo","") or "—"},
-                        {"name": "Setor",      "value": impressora.get("setor","") or "—"},
+                        {"name": "Departamento", "value": impressora.get("departamento","") or "—"},
                         {"name": "Nível",      "value": f"{pct_val}%"},
                     ]
                 }]
@@ -426,7 +426,7 @@ def _seguro(fn, *a):
 
 def testar_email(cfg):
     """Testa as configurações de e-mail enviando uma mensagem de teste."""
-    imp_fake = {"nome":"Impressora Teste","ip":"192.168.0.1","modelo":"Teste","setor":"TI","percentual":15,"cor_status":"baixo"}
+    imp_fake = {"nome":"Impressora Teste","ip":"192.168.0.1","modelo":"Teste","departamento":"TI","percentual":15,"cor_status":"baixo"}
     titulo   = "✅ Teste de Notificação — Monitor de Toner"
     detalhe  = "Este é um e-mail de teste do Monitor de Toner.\nSe recebeu, as configurações estão corretas!"
     return _enviar_email(cfg, titulo, detalhe, imp_fake, 15)
@@ -434,7 +434,7 @@ def testar_email(cfg):
 
 def testar_webhook(cfg):
     """Testa o webhook."""
-    imp_fake = {"nome":"Impressora Teste","ip":"192.168.0.1","modelo":"Teste","setor":"TI","percentual":15,"cor_status":"baixo"}
+    imp_fake = {"nome":"Impressora Teste","ip":"192.168.0.1","modelo":"Teste","departamento":"TI","percentual":15,"cor_status":"baixo"}
     titulo   = "✅ Teste de Webhook — Monitor de Toner"
     detalhe  = "Este é um teste do Monitor de Toner."
     return _enviar_webhook(cfg, titulo, detalhe, imp_fake, 15)

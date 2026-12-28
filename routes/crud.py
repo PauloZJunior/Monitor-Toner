@@ -16,6 +16,7 @@ from flask import Blueprint, jsonify, request
 from database import (
     listar_impressoras, buscar_por_id, buscar_por_ip,
     criar_impressora, atualizar_impressora, excluir_impressora,
+    TIPOS, item_existe,
 )
 from routes.auth import requer_papel, tem_papel
 from modules.poller import invalidar
@@ -25,7 +26,7 @@ logger = logging.getLogger("monitor_toner.crud")
 crud_bp = Blueprint("crud", __name__, url_prefix="/gerenciar")
 
 CAMPOS_OBRIGATORIOS = ["nome", "ip"]
-CAMPOS_VALIDOS      = ["nome", "ip", "modelo", "tipo", "setor", "empresa",
+CAMPOS_VALIDOS      = ["nome", "ip", "modelo", "tipo", "departamento", "empresa",
                        "serial", "mac", "community", "ativo"]
 
 
@@ -68,6 +69,13 @@ def _validar_dados(dados, exigir_obrigatorios=True):
     community = dados.get("community", "public").strip()
     if community and not _validar_community(community):
         erros.append("Community SNMP inválida — use apenas letras, números, _, -, .")
+
+    # Empresa, departamento e modelo vêm das listas (menu de seleção): nome fora da lista é recusado,
+    # senão voltariam as variações do tipo "OPERACIONAL" x "Operacional".
+    for tipo, (_, campo, rotulo) in TIPOS.items():
+        valor = str(dados.get(campo, "") or "").strip()
+        if valor and not item_existe(tipo, valor):
+            erros.append(f"{rotulo} “{valor}” não está na lista — cadastre-o primeiro em Cadastrar")
 
     if erros:
         return None, "; ".join(erros)

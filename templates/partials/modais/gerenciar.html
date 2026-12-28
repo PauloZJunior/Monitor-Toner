@@ -2,14 +2,17 @@
 <div class="modal-backdrop hidden" id="modalBackdrop">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-header">
-      <span class="modal-title" id="modalTitle">Gerenciar Impressoras</span>
+      <span class="modal-title" id="modalTitle">Cadastrar</span>
       <button class="modal-close" id="btnFecharModal" aria-label="Fechar">×</button>
     </div>
     <div class="modal-body">
       <!-- TABS -->
       <div class="modal-tabs">
-        <button class="modal-tab active" id="tabBtnLista" data-tab="lista">📋 Lista</button>
-        <button class="modal-tab" id="tabBtnForm" data-tab="form">➕ Nova Impressora</button>
+        <button class="modal-tab active" id="tabBtnLista" data-tab="lista">🖨️ Impressoras</button>
+        <button class="modal-tab" id="tabBtnForm" data-tab="form">➕ Nova impressora</button>
+        <button class="modal-tab" id="tabBtnEmpresas" data-tab="empresas">🏢 Empresas</button>
+        <button class="modal-tab" id="tabBtnDepartamentos" data-tab="departamentos">🗂️ Departamentos</button>
+        <button class="modal-tab" id="tabBtnModelos" data-tab="modelos">🏷️ Modelos</button>
       </div>
 
       <!-- ALERTA -->
@@ -21,6 +24,8 @@
 {% include "partials/modais/gerenciar-lista.html" %}
 
 {% include "partials/modais/gerenciar-formulario.html" %}
+
+{% include "partials/modais/gerenciar-cadastros.html" %}
     </div>
   </div>
 </div>

@@ -17,6 +17,7 @@ from database import (init_db, importar_json, limpar_historico_antigo, listar_im
                       contar_usuarios, criar_usuario)
 from routes.api          import api_bp
 from routes.crud         import crud_bp
+from routes.cadastros    import cadastros_bp
 from routes.auth         import auth_bp
 from routes.historico    import historico_bp
 from routes.notificacao  import notificacao_bp
@@ -165,6 +166,7 @@ def _cabecalho_cache(response):
 
 app.register_blueprint(api_bp)
 app.register_blueprint(crud_bp)
+app.register_blueprint(cadastros_bp)
 app.register_blueprint(auth_bp)
 app.register_blueprint(usuarios_bp)
 app.register_blueprint(historico_bp)

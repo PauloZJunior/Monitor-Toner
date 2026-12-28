@@ -46,9 +46,9 @@ def ambiente(monkeypatch, tmp_path):
     monkeypatch.setattr(scanner, "snmp_get_many", com_porta)
     monkeypatch.setattr(toner, "snmp_get_many", com_porta)
 
-    database.criar_impressora({"nome": "Critica", "ip": "127.0.0.1", "modelo": "HP", "empresa": "X", "setor": "TI"})
-    database.criar_impressora({"nome": "Antiga v1", "ip": "127.0.0.2", "modelo": "HP", "empresa": "X", "setor": "RH"})
-    database.criar_impressora({"nome": "Fora do ar", "ip": "127.0.0.3", "modelo": "HP", "empresa": "X", "setor": "RH"})
+    database.criar_impressora({"nome": "Critica", "ip": "127.0.0.1", "modelo": "HP", "empresa": "X", "departamento": "TI"})
+    database.criar_impressora({"nome": "Antiga v1", "ip": "127.0.0.2", "modelo": "HP", "empresa": "X", "departamento": "RH"})
+    database.criar_impressora({"nome": "Fora do ar", "ip": "127.0.0.3", "modelo": "HP", "empresa": "X", "departamento": "RH"})
 
     app = Flask(__name__)
     app.secret_key = "teste"

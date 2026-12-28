@@ -47,6 +47,7 @@ def get_conn():
 # As funções ficam nos módulos abaixo, mas continuam acessíveis pelo pacote.
 # (Importado DEPOIS de get_conn existir: os módulos fazem `from database import get_conn`.)
 from .schema import init_db                  # noqa: E402,F401
+from .cadastros import *                     # noqa: E402,F401,F403
 from .impressoras import *                   # noqa: E402,F401,F403
 from .usuarios import *                      # noqa: E402,F401,F403
 from .historico import *                     # noqa: E402,F401,F403

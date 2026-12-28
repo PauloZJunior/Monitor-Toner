@@ -11,16 +11,20 @@
 
 import { carregarDados } from './api.js';
 import { confirmarSenha, fazerLogout, toggleSenha } from './auth.js';
+import { adicionarItem, cancelarRenomear, excluirItem, iniciarRenomear, salvarRenomear } from './cadastros.js';
 import { abrirGerenciador, confirmarExclusao, editarImpressora, fecharConfirm, salvarImpressora, tentarCancelarForm, tentarFecharModal, tentarMudarTab } from './crud.js';
-import { filtrarEmpresa, filtrarModelo, filtrarStatus, filtrarTipo, limparFiltros, ordenarPor } from './filters.js';
+import { filtrarDepartamento, filtrarEmpresa, filtrarModelo, filtrarStatus, filtrarTipo, limparFiltros, ordenarPor } from './filters.js';
 import { abrirHistorico, fecharHistorico, mudarDias } from './historico.js';
 import { abrirNotificacoes, salvarNotificacoes, tentarFecharNotificacoes, testarEmail, testarWebhook, toggleEmailFields } from './notificacao.js';
 import { alternarModoTV } from './painel.js';
 import { alternarTema } from './theme.js';
 import { abrirTrocaSenha, abrirUsuarios, alternarBloqueioUsuario, criarUsuario, excluirUsuario, fecharTrocaSenha, mudarPapelUsuario, salvarSenha, tentarFecharUsuarios } from './usuarios.js';
 import { despertarTodas } from './wake.js';
+import { estado } from './state.js';
 
 document.addEventListener('DOMContentLoaded', function () {
+  const on0 = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
+  estado.aoMudarCadastro = () => carregarDados(true);
 
   /* ══════════════════════════════════════════
      HEADER — botões principais
@@ -60,6 +64,42 @@ document.addEventListener('DOMContentLoaded', function () {
 
   const btnLimparFiltros = document.getElementById('btnLimparFiltros');
   if (btnLimparFiltros) btnLimparFiltros.addEventListener('click', limparFiltros);
+
+  const selDepartamento = document.getElementById('selDepartamento');
+  if (selDepartamento) selDepartamento.addEventListener('change', function () {
+    filtrarDepartamento(this.value || null);
+  });
+
+  // Painel "Filtrar": abre/fecha pelo botão, por Esc ou clicando fora
+  const btnFiltros = document.getElementById('btnFiltros');
+  const painelFiltros = document.getElementById('painelFiltros');
+  const alternarFiltros = (abrir) => {
+    if (!painelFiltros) return;
+    const aberto = abrir === undefined ? painelFiltros.classList.contains('hidden') : abrir;
+    painelFiltros.classList.toggle('hidden', !aberto);
+    btnFiltros.setAttribute('aria-expanded', aberto ? 'true' : 'false');
+  };
+  if (btnFiltros) btnFiltros.addEventListener('click', () => alternarFiltros());
+  on0('btnFecharFiltros', () => alternarFiltros(false));
+  on0('btnLimparPainel', limparFiltros);
+  document.addEventListener('click', e => {
+    if (painelFiltros && !painelFiltros.classList.contains('hidden') && !e.target.closest('.filtros-wrap')) alternarFiltros(false);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && painelFiltros && !painelFiltros.classList.contains('hidden')) { alternarFiltros(false); btnFiltros.focus(); }
+  });
+
+  // Cartões do resumo = atalhos do filtro de status (clicar de novo no ativo volta para "todos")
+  document.querySelectorAll('.summary-item[data-status]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const alvo = this.dataset.status;
+      filtrarStatus(estado.filtroStatus === alvo && alvo !== 'todos' ? 'todos' : alvo);
+    });
+  });
+
+  // Título "Monitor de Toner" = atualizar a página
+  const tituloHome = document.getElementById('tituloHome');
+  if (tituloHome) tituloHome.addEventListener('click', function (ev) { ev.preventDefault(); location.reload(); });
 
   const selModelo = document.getElementById('selModelo');
   if (selModelo) selModelo.addEventListener('change', function () {
@@ -104,6 +144,9 @@ document.addEventListener('DOMContentLoaded', function () {
       tentarMudarTab(this.dataset.tab);
     });
   });
+
+  const cadastroForm = document.getElementById('cadastroForm');
+  if (cadastroForm) cadastroForm.addEventListener('submit', function (ev) { ev.preventDefault(); adicionarItem(); });
 
   const btnCancelarForm = document.getElementById('btnCancelarForm');
   if (btnCancelarForm) btnCancelarForm.addEventListener('click', tentarCancelarForm);
@@ -205,10 +248,19 @@ document.addEventListener('click', function (e) {
     case 'editar':     editarImpressora(id); break;
     case 'excluir':    confirmarExclusao(id, el.dataset.nome || ''); break;
     case 'recarregar': carregarDados(); break;
+    case 'cad-renomear': iniciarRenomear(id); break;
+    case 'cad-cancelar': cancelarRenomear(); break;
+    case 'cad-salvar':   salvarRenomear(id); break;
+    case 'cad-excluir':  excluirItem(id, el.dataset.nome || '', Number(el.dataset.uso) || 0); break;
     case 'usuario-senha':    abrirTrocaSenha({ id, nome: el.dataset.nome || '' }); break;
     case 'usuario-bloquear': alternarBloqueioUsuario(id, el.dataset.ativo === '1'); break;
     case 'usuario-excluir':  excluirUsuario(id, el); break;
   }
+});
+
+// Enter no campo de renomear salva
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Enter' && e.target && e.target.id === 'cadastroEdicao') { e.preventDefault(); salvarRenomear(Number(e.target.dataset.id)); }
 });
 
 // <select> de permissão na lista de usuários
