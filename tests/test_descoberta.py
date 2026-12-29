@@ -273,9 +273,24 @@ def test_ricoh_le_impressao_e_copias_e_grava_no_contador(amb, monkeypatch):
     database.criar_impressora({"nome": "HP", "ip": "127.0.0.2", "modelo": "HP LaserJet"})
     r = varrer()
     assert (r["Ricoh"]["contador"], r["Ricoh"]["contador_impressao"], r["Ricoh"]["contador_copias"]) == (439018, 424319, 14583)
-    assert r["HP"]["contador"] == 1000 and r["HP"]["contador_impressao"] is None       # só Ricoh tem a separação
+    assert r["HP"]["contador"] == 1000 and r["HP"]["contador_impressao"] is None       # sem os OIDs, não inventa a separação
     rel = custos.relatorio(agrupar="impressora")
     ric = next(l for l in rel["linhas"] if l["grupo"].startswith("Ricoh"))
     assert ric["contador"] == 439018 and rel["com_detalhe"] == 1
     det = database.listar_leituras_detalhe()
     assert len(det) == 1 and (det[0][3], det[0][5]) == (424319, 14583)
+
+
+def test_samsung_hp_somam_simples_e_duplex_e_brother_le_impressao_e_copia(amb):
+    S = "1.3.6.1.4.1.236.11.5.11.53.11.2.1.7.1."
+    B = "1.3.6.1.4.1.2435.2.3.9.4.2.1.5.5.52.21.1.3."
+    CONT = "1.3.6.1.2.1.43.10.2.1.4.1.1"
+    base = {f"{D}.1": "Black Toner", f"{MX}.1": 100, f"{CU}.1": 50}
+    # valores reais do painel da M4070FR: imprimir 21838 + duplex 70, cópias 992, relatório 9, total 22909
+    amb({SYS: "S", CONT: 22909, S + "3": 21838, S + "7": 70, S + "11": 992, S + "15": 0, S + "27": 9, **base}, "127.0.0.1")
+    amb({SYS: "B", CONT: 105357, B + "1": 95960, B + "2": 9187, B + "3": 212, **base}, "127.0.0.2")
+    database.criar_impressora({"nome": "Sam", "ip": "127.0.0.1", "modelo": "Samsung M4070FR"})
+    database.criar_impressora({"nome": "Bro", "ip": "127.0.0.2", "modelo": "Brother DCP-7065DN"})
+    r = varrer()
+    assert (r["Sam"]["contador_impressao"], r["Sam"]["contador_copias"]) == (21908, 992)
+    assert (r["Bro"]["contador_impressao"], r["Bro"]["contador_copias"]) == (95960, 9187)

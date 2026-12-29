@@ -39,8 +39,18 @@ OID_MAC         = "1.3.6.1.2.1.2.2.1.6.1"
 OID_MAC_ALT     = ["1.3.6.1.2.1.2.2.1.6.2", "1.3.6.1.2.1.2.2.1.6.3"]   # outras interfaces, se a 1 vier vazia
 # Onde as impressoras costumam informar o MODELO (por ordem de preferência)
 OID_HR_DEVICE_DESCR = "1.3.6.1.2.1.25.3.2.1.3.1"      # HOST-RESOURCES: "EPSON L3250 Series"
-OID_CONTADOR_RICOH_IMPRESSAO = "1.3.6.1.4.1.367.3.2.1.2.19.2.0"   # Ricoh: páginas impressas pelo computador/rede
-OID_CONTADOR_RICOH_COPIAS    = "1.3.6.1.4.1.367.3.2.1.2.19.4.0"   # Ricoh: páginas copiadas
+# Contadores separados por função (confirmados com diagnostico_contadores.py em impressoras reais).
+# Cada função soma os OIDs listados (ex.: simples + duplex). Relatórios/fax o painel calcula pelo que sobra do total.
+_SAMSUNG = "1.3.6.1.4.1.236.11.5.11.53.11.2.1.7.1."    # tabela de uso do Samsung/HP M4070FR, M432 (índice = coluna)
+_BROTHER = "1.3.6.1.4.1.2435.2.3.9.4.2.1.5.5.52.21.1.3."
+CONTADORES_DETALHE = {
+    "ricoh":   {"impressao": ["1.3.6.1.4.1.367.3.2.1.2.19.2.0"],
+                "copias":    ["1.3.6.1.4.1.367.3.2.1.2.19.4.0"]},
+    "brother": {"impressao": [_BROTHER + "1"],
+                "copias":    [_BROTHER + "2"]},
+    "samsung": {"impressao": [_SAMSUNG + "3", _SAMSUNG + "7"],      # simples + duplex
+                "copias":    [_SAMSUNG + "11", _SAMSUNG + "15"]},
+}
 OID_CONTADOR        = "1.3.6.1.2.1.43.10.2.1.4.1.1"     # prtMarkerLifeCount: páginas impressas na vida da impressora
 OID_PRT_NAME        = "1.3.6.1.2.1.43.5.1.1.16.1"     # Printer MIB: prtGeneralPrinterName
 OID_SUPPLY_DESC = "1.3.6.1.2.1.43.11.1.1.6.1"
