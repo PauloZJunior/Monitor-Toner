@@ -65,7 +65,7 @@ class FakeSnmpAgent:
         versao = int.from_bytes(data[s:e], "big")
         _t, s, e = _read_tlv(data, e)
         comm = data[s:e]
-        _t, pos, _pe = _read_tlv(data, e)
+        self._tag_pdu, pos, _pe = _read_tlv(data, e)
         _t, s, e = _read_tlv(data, pos)
         rid = int.from_bytes(data[s:e], "big", signed=True)
         _t, s, e = _read_tlv(data, e)
@@ -118,6 +118,18 @@ class FakeSnmpAgent:
             ruins = [i for i, o in enumerate(oids, start=1) if o in self.gen_err_oids]
             if self.sempre_erro or ruins:
                 self.sock.sendto(self._resposta(versao, comm, rid, self.erro_status, 0 if self.erro_indice_zero else (ruins[0] if ruins else 1), b""), addr)
+                continue
+
+            if self._tag_pdu == 0xA1:                      # GetNext: devolve o próximo OID da MIB (ordem numérica)
+                chave = lambda o: tuple(int(x) for x in o.split("."))    # noqa: E731
+                vbs = b""
+                for oid in oids:
+                    depois = sorted((o for o in self.mib if chave(o) > chave(oid)), key=chave)
+                    if depois:
+                        vbs += _tlv(0x30, _tlv(0x06, _encode_oid(depois[0])) + _enc_valor(self.mib[depois[0]]))
+                    else:
+                        vbs += _tlv(0x30, _tlv(0x06, _encode_oid(oid)) + bytes([0x82, 0x00]))   # endOfMibView
+                self.sock.sendto(self._resposta(versao, comm, rid, 0, 0, vbs), addr)
                 continue
 
             vbs = b""

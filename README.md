@@ -231,6 +231,7 @@ Ao cadastrar, basta informar **nome, IP e tipo** (A4 ou etiqueta). O **número d
 - **Logs em JSON:** `LOG_FORMAT=json`.
 - **Container sem root:** o entrypoint acerta o dono de `data/` e passa a rodar o Gunicorn como usuário comum (UID 1000).
 - **Sem CDN:** Chart.js e as fontes são servidos pelo próprio painel (funciona sem internet); os arquivos estáticos têm cache de longo prazo, com versão automática.
+- **Descobrir onde uma impressora guarda os contadores** (impressão/cópia/relatório): `docker exec -i monitor-toner python3 diagnostico_contadores.py IP public 7516,1664,9187` — caminha pelos ramos de contador (padrão, Ricoh, Brother, HP, Samsung) e marca com `<==` os OIDs cujo valor é igual aos números que a página web da impressora mostra. Para toner e identificação use `diagnostico_snmp.py`.
 - **Modo TV:** botão no cabeçalho ou `/?tv=1` — tela cheia só com o que precisa de atenção. `Esc` sai.
 
 ### Deploy automático (GitHub Actions + runner no servidor)
