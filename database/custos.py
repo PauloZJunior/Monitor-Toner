@@ -1,15 +1,16 @@
 """
 database/custos.py — Contador de páginas por dia e preço por página (com data de início)
 
-contador_paginas : a última leitura do contador vitalício (prtMarkerLifeCount) de cada impressora, por dia.
-                   Páginas impressas num período = soma das diferenças entre dias consecutivos.
+contador_paginas : a primeira e a última leitura do contador vitalício (prtMarkerLifeCount) de cada impressora,
+                   por dia. Páginas impressas num período = soma das diferenças entre dias consecutivos (no
+                   primeiro dia de uma impressora, a diferença entre a primeira e a última leitura do dia).
 precos_pagina    : preço de uma página. modelo='' é o preço padrão; um modelo específico vale só para ele.
                    Cada linha vale a partir de "desde" até a próxima linha do mesmo modelo, então mudar o
                    preço não altera o custo dos períodos anteriores.
 """
 from database import get_conn
 
-__all__ = ["criar_tabelas_custos", "salvar_contadores", "listar_contadores", "listar_precos",
+__all__ = ["criar_tabelas_custos", "salvar_contadores", "listar_contadores", "listar_leituras", "listar_precos",
            "criar_preco", "excluir_preco", "mover_precos_de_modelo", "apagar_precos_de_modelo",
            "primeiro_dia_com_contador", "PrecoErro"]
 
@@ -24,10 +25,14 @@ def criar_tabelas_custos(conn):
             impressora_id INTEGER NOT NULL,
             dia           TEXT    NOT NULL,
             paginas       INTEGER NOT NULL,
+            primeiro      INTEGER,
             PRIMARY KEY (impressora_id, dia),
             FOREIGN KEY (impressora_id) REFERENCES impressoras(id) ON DELETE CASCADE
         )
     """)
+    colunas = {r[1] for r in conn.execute("PRAGMA table_info(contador_paginas)").fetchall()}
+    if "primeiro" not in colunas:          # bancos criados antes: a coluna nova começa vazia (vale a última leitura)
+        conn.execute("ALTER TABLE contador_paginas ADD COLUMN primeiro INTEGER")
     conn.execute("""
         CREATE TABLE IF NOT EXISTS precos_pagina (
             id     INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -40,19 +45,33 @@ def criar_tabelas_custos(conn):
 
 
 def salvar_contadores(linhas):
-    """linhas: [(impressora_id, 'AAAA-MM-DD', paginas)] — a leitura mais recente do dia vence."""
+    """linhas: [(impressora_id, 'AAAA-MM-DD', paginas)] — a leitura mais recente do dia vence;
+    a primeira do dia fica guardada em 'primeiro'."""
     if not linhas:
         return 0
     with get_conn() as conn:
         conn.executemany(
-            """INSERT INTO contador_paginas (impressora_id, dia, paginas) VALUES (?,?,?)
-               ON CONFLICT(impressora_id, dia) DO UPDATE SET paginas=excluded.paginas""", linhas)
+            """INSERT INTO contador_paginas (impressora_id, dia, paginas, primeiro) VALUES (?,?,?,?)
+               ON CONFLICT(impressora_id, dia) DO UPDATE SET paginas=excluded.paginas,
+                   primeiro=COALESCE(contador_paginas.primeiro, contador_paginas.paginas)""",
+            [(i, d, p, p) for i, d, p in linhas])
     return len(linhas)
 
 
 def listar_contadores(ate=None):
     """Todas as leituras diárias (ordenadas), até o dia 'ate' inclusive."""
     sql, args = "SELECT impressora_id, dia, paginas FROM contador_paginas", []
+    if ate:
+        sql += " WHERE dia <= ?"
+        args.append(ate)
+    sql += " ORDER BY impressora_id, dia"
+    with get_conn() as conn:
+        return [tuple(r) for r in conn.execute(sql, args).fetchall()]
+
+
+def listar_leituras(ate=None):
+    """(impressora_id, dia, primeira_leitura_do_dia, ultima_leitura_do_dia), ordenado."""
+    sql, args = "SELECT impressora_id, dia, COALESCE(primeiro, paginas), paginas FROM contador_paginas", []
     if ate:
         sql += " WHERE dia <= ?"
         args.append(ate)

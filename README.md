@@ -25,7 +25,7 @@ Feito para ambientes com múltiplas impressoras de fabricantes diferentes (Samsu
 - **Formulários protegidos**: clicar fora das janelas de cadastro, usuários e alertas não as fecha, e fechar com campos alterados e não salvos pergunta antes de descartar.
 - **"Despertar" impressoras** — tenta reativar equipamentos em modo de economia de energia.
 - **Usuários e permissões** (bcrypt): visualizador (só vê), editor (cadastra/edita/exclui impressoras) e admin (alertas, webhooks e usuários). O painel exige login.
-- **Custos de impressão** (botão **Custos**, editor ou admin): o painel lê o contador de páginas das impressoras por SNMP (`prtMarkerLifeCount`, `1.3.6.1.2.1.43.10.2.1.4.1.1`), guarda o último valor de cada dia e calcula páginas e custo por **empresa, departamento, modelo ou impressora**, com filtros e período (mês, mês passado, 30 dias, ano ou datas livres) e exportação CSV. O **preço por página** é configurado no próprio painel (admin), por modelo ou como padrão, cada um com uma **data de início**: ao mudar o valor, cadastre o novo com a data da mudança — os períodos anteriores continuam com o preço antigo. A contagem começa na primeira leitura do contador depois da atualização (não há dado retroativo); impressoras sem contador SNMP (etiquetadoras, alguns modelos) não entram. O custo usa a empresa/departamento atuais de cada impressora.
+- **Custos de impressão** (botão **Custos**, editor ou admin): o painel lê o contador de páginas das impressoras por SNMP (`prtMarkerLifeCount`, `1.3.6.1.2.1.43.10.2.1.4.1.1`), guarda o último valor de cada dia e calcula páginas e custo por **empresa, departamento, modelo ou impressora**, com filtros e período (mês, mês passado, 30 dias, ano ou datas livres) e exportação CSV. O **preço por página** é configurado no próprio painel (admin), por modelo ou como padrão, cada um com uma **data de início**: ao mudar o valor, cadastre o novo com a data da mudança — os períodos anteriores continuam com o preço antigo. A contagem começa na primeira leitura do contador depois da atualização (não há dado retroativo; no primeiro dia vale a diferença entre a primeira e a última leitura do dia); a tabela também mostra o **contador total** de cada grupo e marca as impressoras ainda **sem leitura**. Impressoras de etiqueta não entram; modelos que não informam o contador por SNMP aparecem como "sem leitura". O custo usa a empresa/departamento atuais de cada impressora.
 - **Auditoria** (botão de documento, só admin): registra quem fez o quê (login e tentativas falhas, impressoras, cadastros, usuários, preços, alertas), com filtros e busca. Senhas, communities e a URL do webhook nunca são gravadas; os registros ficam por 1 ano.
 - **Tema claro/escuro**, com preferência salva no navegador.
 - Interface totalmente responsiva, sem frameworks de frontend (HTML + CSS + JS puro).
@@ -61,7 +61,7 @@ Monitor-Toner/
 ├── modules/
 │   ├── toner.py               # Leitura de toner/tinta por fabricante
 │   ├── scanner.py              # Varredura: consulta cada impressora e orquestra a descoberta
-│   ├── descoberta.py            # Escolha de modelo/MAC/série a partir das respostas SNMP (funções puras)
+│   ├── descoberta.py            # Escolha de modelo/MAC/série (o modelo não é gravado) a partir das respostas SNMP (funções puras)
 │   ├── sonda_tcp.py              # Teste de portas TCP para saber se a impressora está viva
 │   ├── historico.py            # Histórico e previsão de esgotamento
 │   ├── notificacao.py          # E-mail e webhook
@@ -132,7 +132,7 @@ Acesse em `http://localhost:5000`.
 
 Pelo botão **Cadastrar** no painel (requer o papel **Editor** ou **Administrador**). Abas: **Impressoras** (lista), **Nova impressora**, **Empresas**, **Departamentos** e **Modelos**.
 
-Empresa, departamento e modelo da impressora são **escolhidos em listas** (dropdown), não digitados: assim "OPERACIONAL", "Operacional" e "Operacao" são o mesmo item e os filtros ficam limpos. Cada lista permite adicionar, **renomear** (as impressoras acompanham o novo nome) e **excluir** (se há impressoras usando, pede confirmação e elas ficam sem o valor). Os modelos descobertos por SNMP entram na lista de modelos sozinhos. Os outros campos da impressora: nome, IP, tipo (`toner` ou `etiqueta`), número de série, MAC e community SNMP (padrão `public`).
+Empresa, departamento e modelo da impressora são **escolhidos em listas** (dropdown), não digitados: assim "OPERACIONAL", "Operacional" e "Operacao" são o mesmo item e os filtros ficam limpos. Cada lista permite adicionar, **renomear** (as impressoras acompanham o novo nome) e **excluir** (se há impressoras usando, pede confirmação e elas ficam sem o valor). O modelo **não** é gravado a partir do SNMP: modelos novos só entram pela tela Cadastrar (assim a lista não enche de variações). Os outros campos da impressora: nome, IP, tipo (`toner` ou `etiqueta`), número de série, MAC e community SNMP (padrão `public`).
 
 > O antigo campo **setor** virou **departamento**. Ao atualizar, os valores antigos de setor são descartados (a lista de departamentos começa vazia) e as empresas/modelos já cadastrados são importados para as listas, juntando grafias repetidas.
 
@@ -219,7 +219,7 @@ O papel e o bloqueio são conferidos a cada pedido: bloquear, excluir ou rebaixa
 
 ## Cadastro simplificado: só nome, IP e tipo
 
-Ao cadastrar, basta informar **nome, IP e tipo** (A4 ou etiqueta). O **modelo**, o **número de série** e o **MAC** são descobertos por SNMP na varredura e gravados no cadastro (só nos campos que estiverem vazios — o que você digitar nunca é sobrescrito).
+Ao cadastrar, basta informar **nome, IP e tipo** (A4 ou etiqueta). O **número de série** e o **MAC** são descobertos por SNMP na varredura e gravados no cadastro (só nos campos que estiverem vazios — o que você digitar nunca é sobrescrito). O **modelo** você escolhe na lista (Cadastrar → Modelos); o SNMP só ajuda, sem gravar, a escolher como ler o toner quando o modelo está em branco.
 
 - **A4 (toner/tinta):** lê `hrDeviceDescr`, `prtGeneralPrinterName` e `sysDescr` para o modelo; com o modelo descoberto, o painel já escolhe o leitor certo (Epson, Brother, Ricoh ou padrão).
 - **Etiqueta (térmica):** o mesmo, em *melhor esforço*: depende da impressora responder SNMP (e da community correta). Se não responder, os campos ficam em branco e a nova tentativa só ocorre a cada 1 hora, sem atrasar a varredura.

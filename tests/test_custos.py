@@ -35,6 +35,54 @@ def test_paginas_sao_a_diferenca_entre_dias_e_o_primeiro_dia_so_serve_de_base(ba
     assert linha(r, "Acme")["paginas"] == 150            # 100 + 50; os 1000 anteriores não contam
 
 
+def test_primeiro_dia_usa_a_primeira_e_a_ultima_leitura_do_dia(banco):
+    a = imp("A", "10.0.0.1", empresa="Acme")
+    database.salvar_contadores([(a, "2026-12-29", 1000)])
+    database.salvar_contadores([(a, "2026-12-29", 1030)])
+    database.salvar_contadores([(a, "2026-12-29", 1075)])
+    r = custos.relatorio("2026-12-01", "2026-12-31")
+    assert linha(r, "Acme")["paginas"] == 75 and linha(r, "Acme")["contador"] == 1075
+    database.salvar_contadores([(a, "2026-12-30", 1100)])          # o dia seguinte parte da última leitura de ontem
+    assert linha(custos.relatorio("2026-12-30", "2026-12-31"), "Acme")["paginas"] == 25
+
+
+def test_contador_total_e_impressora_sem_leitura(banco):
+    a = imp("A", "10.0.0.1", empresa="Acme")
+    b = imp("B", "10.0.0.2", empresa="Acme")
+    leituras(a, ("2026-12-01", 500), ("2026-12-02", 520))
+    r = custos.relatorio("2026-12-01", "2026-12-31", agrupar="impressora")
+    assert linha(r, "A (10.0.0.1)")["contador"] == 520 and linha(r, "A (10.0.0.1)")["sem_leitura"] == 0
+    assert linha(r, "B (10.0.0.2)")["sem_leitura"] == 1 and r["sem_leitura"] == 1
+    assert b and linha(custos.relatorio("2026-12-01", "2026-12-31"), "Acme")["contador"] == 520
+
+
+def test_banco_antigo_ganha_a_coluna_primeiro_sem_perder_leituras(tmp_path, monkeypatch):
+    import sqlite3
+    caminho = str(tmp_path / "velho.db")
+    monkeypatch.setattr(database, "DB_PATH", caminho)
+    database.init_db()
+    con = sqlite3.connect(caminho)
+    con.executescript("DROP TABLE contador_paginas; CREATE TABLE contador_paginas (impressora_id INTEGER NOT NULL, "
+                      "dia TEXT NOT NULL, paginas INTEGER NOT NULL, PRIMARY KEY (impressora_id, dia));")
+    con.execute("INSERT INTO impressoras (nome, ip) VALUES ('a','10.0.0.1')")
+    con.execute("INSERT INTO contador_paginas VALUES (1,'2026-12-28',700)")
+    con.commit(); con.close()
+    database.init_db()
+    assert database.listar_leituras() == [(1, "2026-12-28", 700, 700)]
+    database.salvar_contadores([(1, "2026-12-28", 710)])
+    assert database.listar_leituras() == [(1, "2026-12-28", 700, 710)]
+
+
+def test_impressora_de_etiqueta_fica_fora_do_relatorio_e_da_gravacao(banco):
+    a = imp("A4", "10.0.0.1", empresa="Acme")
+    e = imp("Zebra", "10.0.0.2", empresa="Acme", tipo="etiqueta")
+    leituras(a, ("2026-12-01", 0), ("2026-12-02", 40))
+    leituras(e, ("2026-12-01", 0), ("2026-12-02", 900))
+    r = custos.relatorio("2026-12-01", "2026-12-31", agrupar="impressora")
+    assert [l["grupo"] for l in r["linhas"]] == ["A4 (10.0.0.1)"] and r["total"]["paginas"] == 40
+    assert custos.registrar_contadores([{"id": e, "tipo": "etiqueta", "contador": 5}], date(2026, 12, 29)) == 0
+
+
 def test_periodo_conta_so_o_que_caiu_dentro_dele(banco):
     a = imp("A", "10.0.0.1", empresa="Acme")
     leituras(a, ("2026-11-30", 1000), ("2026-12-01", 1010), ("2026-12-15", 1100), ("2027-01-02", 1300))
@@ -61,7 +109,7 @@ def test_preco_padrao_preco_do_modelo_e_mudanca_de_preco_nao_mexe_no_passado(ban
     # Ricoh X: 100 páginas no dia 10 (a R$ 0,02) + 100 no dia 20 (a R$ 0,04) = 2 + 4
     assert linha(r, "Ricoh X")["custo"] == 6.0 and linha(r, "Ricoh X")["paginas"] == 200
     assert linha(r, "(sem modelo)")["custo"] == 5.0                # preço padrão: 100 x 0,05
-    assert r["total"] == {"impressoras": 2, "paginas": 300, "custo": 11.0}
+    assert r["total"] == {"impressoras": 2, "paginas": 300, "custo": 11.0, "contador": 300}
     assert linha(r, "Ricoh X")["pct_custo"] == round(100 * 6 / 11, 1)
 
 

@@ -414,7 +414,7 @@ def test_custos_e_auditoria(pagina):
     pg = pagina
     entrar(pg, "admin", "admin123")
     pg.wait_for_selector("text=Toner Historico")
-    ids = [i["id"] for i in database.listar_impressoras(apenas_ativas=False)]
+    ids = [i["id"] for i in database.listar_impressoras(apenas_ativas=False) if i.get("tipo") != "etiqueta"]
     database.salvar_contadores([(ids[0], "2026-12-01", 1000), (ids[0], "2026-12-10", 1100)])
 
     pg.click("#btnCustos")
