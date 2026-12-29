@@ -49,11 +49,12 @@ _descoberta_lock = threading.Lock()
 
 def _descobrir_etiqueta(impressora, resultado):
     """
-    Impressora de etiqueta: busca modelo/série/MAC por SNMP quando faltam. É "melhor
+    Impressora de etiqueta: busca série/MAC por SNMP quando faltam. É "melhor
     esforço": depende de a impressora responder SNMP (Zebra, Elgin, Argox, TSC e Bixolon
     novas respondem; algumas antigas não). Sem resposta, os campos ficam em branco.
+    O modelo NÃO é descoberto: ele só entra no cadastro quando a pessoa cria/escolhe (lista de modelos).
     """
-    falta = {c: not resultado.get(c) for c in ("modelo", "serial", "mac")}
+    falta = {c: not resultado.get(c) for c in ("serial", "mac")}
     if not any(falta.values()):
         return
     imp_id = resultado["id"]
@@ -63,7 +64,6 @@ def _descobrir_etiqueta(impressora, resultado):
             return
         _descoberta_ts[imp_id] = agora
     oids = []
-    if falta["modelo"]: oids += [OID_HR_DEVICE_DESCR, OID_PRT_NAME, OID_SYS_DESCR]
     if falta["serial"]: oids.append(OID_SERIAL)
     if falta["mac"]:    oids += [OID_MAC] + OID_MAC_ALT
     v = snmp_get_many(resultado["ip"], impressora.get("community") or "public", oids,
@@ -85,14 +85,14 @@ def _passou_intervalo(chave, segundos=3600):
         return True
 
 
-def _serial_ricoh(resultado, community, falta):
+def _serial_ricoh(resultado, community, falta, modelo=None):
     """
     Ricoh não preenche o nº de série padrão (43.5.1.1.17): ele fica no ramo proprietário
     367.3.2.1.2.1.4.0. Só tenta se ainda falta o serial e a impressora é Ricoh; no máximo 1x/hora.
     """
     if not falta.get("serial") or resultado.get("serial"):
         return
-    if detectar_fabricante(resultado.get("modelo")) != "ricoh":
+    if detectar_fabricante(resultado.get("modelo") or modelo) != "ricoh":
         return
     if not _passou_intervalo(("serial", resultado["id"])):
         return
@@ -103,11 +103,9 @@ def _serial_ricoh(resultado, community, falta):
 
 
 def _aplicar_descobertas(resultado, v, falta):
-    """Preenche o resultado e registra em resultado['descobertos'] o que é novo (vai para o banco)."""
+    """Preenche o resultado e registra em resultado['descobertos'] o que é novo (vai para o banco).
+    Só série e MAC. O modelo do SNMP não é gravado nem entra na lista de modelos (ver _modelo_do_snmp)."""
     novos = {}
-    if falta.get("modelo"):
-        m = escolher_modelo(v)
-        if m: novos["modelo"] = m
     if falta.get("serial"):
         s = _serial_valido(v.get(OID_SERIAL))
         if s: novos["serial"] = s
@@ -118,6 +116,12 @@ def _aplicar_descobertas(resultado, v, falta):
         resultado[campo] = valor
     if novos:
         resultado["descobertos"] = novos
+
+
+def _modelo_do_snmp(v):
+    """Modelo lido por SNMP, só para escolher o jeito de ler o toner (Epson, Brother, Ricoh...) quando o
+    cadastro está sem modelo. Nunca é gravado: modelos novos só entram na lista pela tela Cadastrar."""
+    return escolher_modelo(v) or ""
 
 
 def _testar_tcp(ip, portas=PORTAS_ETIQUETA, timeout=1.0):
@@ -225,8 +229,8 @@ def consultar_impressora(impressora):
             pass
 
         _aplicar_descobertas(resultado, v, falta)
-        _serial_ricoh(resultado, community, falta)
-        modelo = resultado["modelo"]        # se acabou de ser descoberto, já vale para esta leitura
+        modelo = resultado["modelo"] or _modelo_do_snmp(v)    # cadastro manda; o SNMP só ajuda a escolher o leitor
+        _serial_ricoh(resultado, community, falta, modelo)
 
         fabricante = detectar_fabricante(modelo)
 

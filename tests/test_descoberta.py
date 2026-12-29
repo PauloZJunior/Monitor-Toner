@@ -1,4 +1,4 @@
-"""Descoberta automática de modelo / nº de série / MAC por SNMP (A4 e etiqueta)."""
+"""Descoberta automática de nº de série / MAC por SNMP (A4 e etiqueta). O modelo NÃO é gravado."""
 import pytest
 
 import database
@@ -49,24 +49,26 @@ def varrer():
     return {d["nome"]: d for d in poller.varrer()[0]["impressoras"]}
 
 
-def test_a4_descobre_modelo_serie_e_mac_e_grava_no_cadastro(amb):
+def test_a4_descobre_serie_e_mac_mas_nao_grava_o_modelo(amb):
     amb({SYS: "EPSON1", HRDESCR: "EPSON L3250 Series", SERIAL: "X4AB123456", MAC1: MAC_BYTES,
          f"{D}.1": "Black Ink", f"{MX}.1": 100, f"{CU}.1": 40}, "127.0.0.1")
     database.criar_impressora({"nome": "Recepção", "ip": "127.0.0.1", "tipo": "toner"})
     r = varrer()["Recepção"]
-    assert (r["modelo"], r["serial"], r["mac"]) == ("EPSON L3250 Series", "X4AB123456", "00:1B:A9:12:34:56")
+    assert (r["modelo"], r["serial"], r["mac"]) == ("", "X4AB123456", "00:1B:A9:12:34:56")
     assert "descobertos" not in r                              # campo interno não vai para o painel
     salvo = database.listar_impressoras(apenas_ativas=False)[0]
-    assert (salvo["modelo"], salvo["serial"], salvo["mac"]) == ("EPSON L3250 Series", "X4AB123456", "00:1B:A9:12:34:56")
+    assert (salvo["modelo"], salvo["serial"], salvo["mac"]) == ("", "X4AB123456", "00:1B:A9:12:34:56")
+    assert database.listar_itens("modelos") == []              # a lista de modelos só muda pela tela Cadastrar
 
 
-def test_modelo_descoberto_ja_escolhe_o_leitor_do_fabricante(amb, monkeypatch):
+def test_modelo_do_snmp_ainda_escolhe_o_leitor_do_fabricante_sem_ser_gravado(amb, monkeypatch):
     amb({SYS: "E", HRDESCR: "EPSON L3250 Series", f"{D}.1": "x"}, "127.0.0.1")
     database.criar_impressora({"nome": "Ep", "ip": "127.0.0.1"})
     usados = []
     monkeypatch.setattr(scanner, "ler_toner_epson", lambda ip, c: usados.append("epson") or None)
     varrer()
     assert usados == ["epson"]
+    assert database.listar_impressoras(apenas_ativas=False)[0]["modelo"] == ""
 
 
 def test_nao_sobrescreve_o_que_foi_digitado(amb):
@@ -79,24 +81,20 @@ def test_nao_sobrescreve_o_que_foi_digitado(amb):
     assert salvo["mac"] == "00:1B:A9:12:34:56"                 # só o que faltava foi preenchido
 
 
-def test_modelo_cai_para_prtname_e_depois_sysdescr(amb):
-    amb({SYS: "H", PRTNAME: "HP LaserJet M404dn"}, "127.0.0.1")
-    amb({SYS: "Z", DESCR: "ZTC ZD421-203dpi ZPL, V84.20.18Z, 8, 4MB"}, "127.0.0.2")
-    database.criar_impressora({"nome": "HP", "ip": "127.0.0.1"})
-    database.criar_impressora({"nome": "Zebra", "ip": "127.0.0.2", "tipo": "etiqueta"})
-    r = varrer()
-    assert r["HP"]["modelo"] == "HP LaserJet M404dn"
-    assert r["Zebra"]["modelo"] == "ZTC ZD421-203dpi ZPL"
+def test_modelo_do_snmp_cai_para_prtname_e_depois_sysdescr():
+    assert scanner._modelo_do_snmp({PRTNAME: "HP LaserJet M404dn"}) == "HP LaserJet M404dn"
+    assert scanner._modelo_do_snmp({DESCR: "ZTC ZD421-203dpi ZPL, V84.20.18Z, 8, 4MB"}) == "ZTC ZD421-203dpi ZPL"
+    assert scanner._modelo_do_snmp({}) == ""
 
 
-def test_etiqueta_descobre_modelo_serie_e_mac(amb):
+def test_etiqueta_descobre_serie_e_mac_sem_modelo(amb):
     amb({SYS: "Z", DESCR: "ZTC ZD421-203dpi ZPL", SERIAL: "D4J201200123", MAC2: MAC_BYTES}, "127.0.0.1")
     database.criar_impressora({"nome": "Expedição", "ip": "127.0.0.1", "tipo": "etiqueta"})
     r = varrer()["Expedição"]
     assert r["status"] == "online" and r["cor_status"] == "ok"
-    assert (r["modelo"], r["serial"], r["mac"]) == ("ZTC ZD421-203dpi ZPL", "D4J201200123", "00:1B:A9:12:34:56")
+    assert (r["modelo"], r["serial"], r["mac"]) == ("", "D4J201200123", "00:1B:A9:12:34:56")
     salvo = database.listar_impressoras(apenas_ativas=False)[0]
-    assert salvo["serial"] == "D4J201200123"
+    assert salvo["serial"] == "D4J201200123" and salvo["modelo"] == ""
 
 
 def test_mac_zerado_e_ignorado_e_tenta_a_proxima_interface(amb):

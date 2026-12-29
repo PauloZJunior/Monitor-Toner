@@ -76,10 +76,12 @@ def test_excluir_sem_uso_nao_pede_confirmacao(banco):
     assert nomes("departamentos") == []
 
 
-def test_modelo_descoberto_por_snmp_entra_na_lista(banco):
+def test_modelo_do_snmp_nao_entra_na_lista_nem_no_cadastro(banco):
     iid = database.criar_impressora({"nome": "P", "ip": "10.0.0.1"})
-    database.salvar_dados_descobertos([(iid, {"modelo": "Samsung M4070FR"})])
-    assert "Samsung M4070FR" in nomes("modelos")
+    database.salvar_dados_descobertos([(iid, {"modelo": "Samsung M4070FR", "serial": "SN9"})])
+    assert nomes("modelos") == []
+    salvo = database.listar_impressoras(apenas_ativas=False)[0]
+    assert salvo["modelo"] == "" and salvo["serial"] == "SN9"
 
 
 def test_migracao_descarta_setor_junta_grafias_e_e_repetivel(tmp_path, monkeypatch):

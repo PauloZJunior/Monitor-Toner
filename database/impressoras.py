@@ -90,17 +90,16 @@ def excluir_impressora(id_):
 
 def salvar_dados_descobertos(lote):
     """
-    lote = [(impressora_id, {"modelo":..., "serial":..., "mac":...}), ...]
+    lote = [(impressora_id, {"serial":..., "mac":...}), ...]
     Grava o que a varredura descobriu via SNMP, mas SÓ nos campos que estão vazios:
-    nunca sobrescreve o que a pessoa digitou no cadastro.
+    nunca sobrescreve o que a pessoa digitou no cadastro. O modelo não é gravado por aqui:
+    ele só entra pela tela Cadastrar (senão o SNMP criava modelos novos a toda hora).
     """
-    campos = ("modelo", "serial", "mac")
+    campos = ("serial", "mac")
     with get_conn() as conn:
         for imp_id, dados in lote:
             for campo in campos:
                 valor = (dados or {}).get(campo)
-                if valor and campo == "modelo":
-                    valor = canonico(conn, "modelos", valor)      # entra na lista de modelos, sem variações
                 if valor:
                     conn.execute(
                         f"UPDATE impressoras SET {campo}=? "

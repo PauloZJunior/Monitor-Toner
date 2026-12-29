@@ -10,7 +10,7 @@ import threading
 from datetime import date, datetime
 
 from database import (
-    listar_contadores, listar_impressoras, listar_precos, primeiro_dia_com_contador, salvar_contadores,
+    listar_impressoras, listar_leituras, listar_precos, primeiro_dia_com_contador, salvar_contadores,
 )
 
 logger = logging.getLogger("monitor_toner.custos")
@@ -33,7 +33,7 @@ def registrar_contadores(resultados, hoje=None):
     with _gravado_lock:
         for r in resultados:
             imp_id, valor = r.get("id"), r.get("contador")
-            if not imp_id or not isinstance(valor, int) or valor < 0:
+            if not imp_id or r.get("tipo") == "etiqueta" or not isinstance(valor, int) or valor < 0:
                 continue
             if _gravado.get(imp_id) != (dia, valor):
                 linhas.append((imp_id, dia, valor))
@@ -95,13 +95,14 @@ def relatorio(de=None, ate=None, empresa=None, departamento=None, modelo=None, a
     def passa(imp):
         return all(not v or imp.get(k) == v for k, v in filtros.items())
 
-    incluidas = {i: imp for i, imp in impressoras.items() if passa(imp)}
+    # Impressoras de etiqueta (térmicas) não entram: o custo é só das A4.
+    incluidas = {i: imp for i, imp in impressoras.items() if imp.get("tipo") != "etiqueta" and passa(imp)}
 
-    # páginas por impressora/dia
+    # leituras por impressora/dia: (dia, primeira do dia, última do dia)
     por_imp: dict = {}
-    for imp_id, dia, valor in listar_contadores(ate=ate):
+    for imp_id, dia, primeiro, ultimo in listar_leituras(ate=ate):
         if imp_id in incluidas:
-            por_imp.setdefault(imp_id, []).append((dia, valor))
+            por_imp.setdefault(imp_id, []).append((dia, primeiro, ultimo))
 
     precos = _indice_precos()
     padrao = precos.get("", [])
@@ -116,16 +117,22 @@ def relatorio(de=None, ate=None, empresa=None, departamento=None, modelo=None, a
         return imp.get(campo) or vazio
 
     for imp_id, imp in incluidas.items():
-        g = grupos.setdefault(grupo_de(imp), {"impressoras": 0, "paginas": 0, "custo": 0.0, "sem_preco": False})
+        g = grupos.setdefault(grupo_de(imp), {"impressoras": 0, "paginas": 0, "custo": 0.0, "sem_preco": False,
+                                              "contador": 0, "sem_leitura": 0})
         g["impressoras"] += 1
+        if imp_id not in por_imp:
+            g["sem_leitura"] += 1
 
     for imp_id, leituras in por_imp.items():
         imp = incluidas[imp_id]
         g = grupos[grupo_de(imp)]
+        g["contador"] += leituras[-1][2]                    # contador total na última leitura até o fim do período
         anterior = None
-        for dia, valor in leituras:
-            if anterior is not None and de <= dia <= ate:
-                delta = valor - anterior if valor >= anterior else valor
+        for dia, primeiro, valor in leituras:
+            # Na primeira leitura da impressora não há dia anterior: a base é a primeira leitura do próprio dia.
+            base = primeiro if anterior is None else anterior
+            if de <= dia <= ate:
+                delta = valor - base if valor >= base else valor
                 if delta:
                     tem_contador.add(imp_id)
                     g["paginas"] += delta
@@ -138,7 +145,8 @@ def relatorio(de=None, ate=None, empresa=None, departamento=None, modelo=None, a
             anterior = valor
 
     linhas = [{"grupo": nome, "impressoras": g["impressoras"], "paginas": g["paginas"],
-               "custo": round(g["custo"], 2), "sem_preco": g["sem_preco"]}
+               "custo": round(g["custo"], 2), "sem_preco": g["sem_preco"],
+               "contador": g["contador"], "sem_leitura": g["sem_leitura"]}
               for nome, g in grupos.items()]
     linhas.sort(key=lambda l: (-l["custo"], -l["paginas"], l["grupo"].lower()))
     total_custo = round(sum(l["custo"] for l in linhas), 2)
@@ -149,8 +157,10 @@ def relatorio(de=None, ate=None, empresa=None, departamento=None, modelo=None, a
     return {
         "de": de, "ate": ate, "agrupar": agrupar,
         "linhas": linhas,
-        "total": {"impressoras": len(incluidas), "paginas": total_pag, "custo": total_custo},
+        "total": {"impressoras": len(incluidas), "paginas": total_pag, "custo": total_custo,
+                  "contador": sum(l["contador"] for l in linhas)},
         "sem_preco": len(sem_preco_ids),
+        "sem_leitura": sum(l["sem_leitura"] for l in linhas),
         "tem_preco_padrao": bool(padrao),
         "dados_desde": primeiro_dia_com_contador(),
     }
