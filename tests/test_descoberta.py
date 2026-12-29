@@ -260,3 +260,22 @@ def test_ricoh_serial_vem_do_ramo_proprietario_quando_o_padrao_nao_existe(amb, m
         assert [i for i in database.listar_impressoras() if i["nome"] == "RicohSerie"][0]["serial"] == "E1234567890"
     finally:
         ag.close()
+
+
+def test_ricoh_le_impressao_e_copias_e_grava_no_contador(amb, monkeypatch):
+    from modules import custos
+    custos._gravado.clear()
+    CONT = "1.3.6.1.2.1.43.10.2.1.4.1.1"
+    IMPR, COP = "1.3.6.1.4.1.367.3.2.1.2.19.2.0", "1.3.6.1.4.1.367.3.2.1.2.19.4.0"
+    amb({SYS: "R", CONT: 439018, IMPR: 424319, COP: 14583, f"{D}.1": "Black Toner", f"{MX}.1": 100, f"{CU}.1": 50}, "127.0.0.1")
+    amb({SYS: "H", CONT: 1000, IMPR: 900, COP: 100, f"{D}.1": "Black Toner", f"{MX}.1": 100, f"{CU}.1": 50}, "127.0.0.2")
+    database.criar_impressora({"nome": "Ricoh", "ip": "127.0.0.1", "modelo": "Ricoh SP 3710SF"})
+    database.criar_impressora({"nome": "HP", "ip": "127.0.0.2", "modelo": "HP LaserJet"})
+    r = varrer()
+    assert (r["Ricoh"]["contador"], r["Ricoh"]["contador_impressao"], r["Ricoh"]["contador_copias"]) == (439018, 424319, 14583)
+    assert r["HP"]["contador"] == 1000 and r["HP"]["contador_impressao"] is None       # só Ricoh tem a separação
+    rel = custos.relatorio(agrupar="impressora")
+    ric = next(l for l in rel["linhas"] if l["grupo"].startswith("Ricoh"))
+    assert ric["contador"] == 439018 and rel["com_detalhe"] == 1
+    det = database.listar_leituras_detalhe()
+    assert len(det) == 1 and (det[0][3], det[0][5]) == (424319, 14583)

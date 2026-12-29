@@ -53,11 +53,14 @@ def baixar_csv():
     r = relatorio(**_filtros())
     saida = io.StringIO()
     w = csv.writer(saida, delimiter=";")
-    w.writerow([_ROTULO_AGRUPAR[r["agrupar"]], "Impressoras", "Páginas", "Custo (R$)", "% do custo"])
+    w.writerow([_ROTULO_AGRUPAR[r["agrupar"]], "Impressoras", "Impressão", "Cópias", "Relatórios", "Total de páginas",
+                "Contador total", "Custo (R$)", "% do custo"])
     for l in r["linhas"]:
-        w.writerow([_celula(l["grupo"]), l["impressoras"], l["paginas"], _br(l["custo"]), _br(l["pct_custo"], 1)])
+        w.writerow([_celula(l["grupo"]), l["impressoras"], l["impressao"], l["copias"], l["relatorios"], l["paginas"],
+                    l["contador"], _br(l["custo"]), _br(l["pct_custo"], 1)])
     t = r["total"]
-    w.writerow(["TOTAL", t["impressoras"], t["paginas"], _br(t["custo"]), ""])
+    w.writerow(["TOTAL", t["impressoras"], t["impressao"], t["copias"], t["relatorios"], t["paginas"], t["contador"],
+                _br(t["custo"]), ""])
     nome = f"custos_{r['de']}_a_{r['ate']}.csv"
     return Response("\ufeff" + saida.getvalue(), mimetype="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f"attachment; filename={nome}"})

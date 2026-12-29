@@ -22,6 +22,8 @@ export function isoLocal(d) {
 export function periodoPorNome(nome, hoje = new Date()) {
   const y = hoje.getFullYear(), m = hoje.getMonth();
   switch (nome) {
+    case 'hoje':        return [isoLocal(hoje), isoLocal(hoje)];
+    case 'ontem':       { const o = isoLocal(new Date(y, m, hoje.getDate() - 1)); return [o, o]; }
     case 'mes_passado': return [isoLocal(new Date(y, m - 1, 1)), isoLocal(new Date(y, m, 0))];
     case '30d':         return [isoLocal(new Date(y, m, hoje.getDate() - 29)), isoLocal(hoje)];
     case 'ano':         return [isoLocal(new Date(y, 0, 1)), isoLocal(hoje)];
@@ -159,17 +161,22 @@ export function desenharRelatorio(d) {
     <tr>
       <td>${esc(l.grupo)}${l.sem_preco ? '<span class="custos-sem-preco" title="Há páginas sem preço definido">sem preço</span>' : ''}</td>
       <td class="num">${NUM.format(l.impressoras)}</td>
-      <td class="num">${NUM.format(l.paginas)}</td>
+      <td class="num">${l.com_detalhe ? NUM.format(l.impressao) : '—'}</td>
+      <td class="num">${l.com_detalhe ? NUM.format(l.copias) : '—'}</td>
+      <td class="num">${l.com_detalhe ? NUM.format(l.relatorios) : '—'}</td>
+      <td class="num"><strong>${NUM.format(l.paginas)}</strong></td>
       <td class="num">${NUM.format(l.contador || 0)}${l.sem_leitura ? `<span class="custos-sem-preco" title="Ainda sem nenhuma leitura do contador por SNMP">${l.sem_leitura > 1 || d.agrupar !== 'impressora' ? l.sem_leitura + ' sem leitura' : 'sem leitura'}</span>` : ''}</td>
       <td class="num">${BRL.format(l.custo)}</td>
       <td class="barra-col"><div class="custos-barra" title="${l.pct_custo.toLocaleString('pt-BR')}%"><span style="width:${max ? Math.round(100 * l.pct_custo / max) : 0}%"></span></div></td>
-    </tr>`).join('') : '<tr><td colspan="6" class="custos-vazio">Nenhuma impressora com esses filtros.</td></tr>';
+    </tr>`).join('') : '<tr><td colspan="9" class="custos-vazio">Nenhuma impressora com esses filtros.</td></tr>';
   el('cRodape').innerHTML = d.linhas.length ? `<tr><td>Total</td><td class="num">${NUM.format(d.total.impressoras)}</td>
-      <td class="num">${NUM.format(d.total.paginas)}</td><td class="num">${NUM.format(d.total.contador || 0)}</td>
+      <td class="num">${d.com_detalhe ? NUM.format(d.total.impressao) : '—'}</td><td class="num">${d.com_detalhe ? NUM.format(d.total.copias) : '—'}</td>
+      <td class="num">${d.com_detalhe ? NUM.format(d.total.relatorios) : '—'}</td>
+      <td class="num"><strong>${NUM.format(d.total.paginas)}</strong></td><td class="num">${NUM.format(d.total.contador || 0)}</td>
       <td class="num">${BRL.format(d.total.custo)}</td><td></td></tr>` : '';
 
   el('cNota').textContent = d.dados_desde
-    ? `Período de ${dataBR(d.de)} a ${dataBR(d.ate)}. As páginas são contadas a partir de ${dataBR(d.dados_desde)}, a primeira leitura do contador das impressoras (no primeiro dia, a diferença entre a primeira e a última leitura do dia). Etiquetadoras não entram.${d.sem_leitura ? ` ${d.sem_leitura} impressora(s) ainda sem leitura: o modelo pode não informar o contador por SNMP.` : ''} O custo usa o preço vigente em cada dia e a empresa/departamento atuais de cada impressora.`
+    ? `Período de ${dataBR(d.de)} a ${dataBR(d.ate)}. As páginas são contadas a partir de ${dataBR(d.dados_desde)}, a primeira leitura do contador das impressoras (no primeiro dia, a diferença entre a primeira e a última leitura do dia). Etiquetadoras não entram.${d.com_detalhe ? ' Impressão, cópias e relatórios só aparecem para os modelos que informam essa separação (Ricoh); nos demais só existe o total, e o detalhe começa na primeira leitura depois da atualização.' : ' Nenhuma impressora informou impressão/cópias separadas ainda.'}${d.sem_leitura ? ` ${d.sem_leitura} impressora(s) ainda sem leitura: o modelo pode não informar o contador por SNMP.` : ''} O custo usa o preço vigente em cada dia e a empresa/departamento atuais de cada impressora.`
     : 'Ainda não há leituras do contador de páginas. Elas começam na próxima varredura das impressoras.';
 }
 

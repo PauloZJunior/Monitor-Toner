@@ -268,13 +268,14 @@ def test_custos_periodos_valor_e_tabela():
           mes: periodoPorNome('mes', h), passado: periodoPorNome('mes_passado', h),
           trinta: periodoPorNome('30d', h), ano: periodoPorNome('ano', h),
           virada: periodoPorNome('mes_passado', new Date(2027, 0, 5)),
+          hoje: periodoPorNome('hoje', h), ontem: periodoPorNome('ontem', h), ontem1: periodoPorNome('ontem', new Date(2027, 0, 1)),
           br: dataBR('2026-12-01'),
           valores: ['0,045', '0.05', ' 2 ', 'abc', '', '1,23456', '-1'].map(lerValor),
         };
         c.els.cColuna = c.novo('cColuna');
         desenharRelatorio({agrupar:'departamento', de:'2026-12-01', ate:'2026-12-31', dados_desde:'2026-12-01',
-          total:{impressoras:3, paginas:1500, custo:75}, sem_preco:0, tem_preco_padrao:true,
-          linhas:[{grupo:'<b>TI</b>', impressoras:2, paginas:1000, custo:50, pct_custo:66.7, sem_preco:false},
+          total:{impressoras:3, paginas:1500, custo:75, impressao:900, copias:300, relatorios:5}, com_detalhe:1, sem_preco:0, tem_preco_padrao:true,
+          linhas:[{grupo:'<b>TI</b>', impressoras:2, paginas:1000, custo:50, pct_custo:66.7, sem_preco:false, com_detalhe:1, impressao:900, copias:300, relatorios:5},
                   {grupo:'RH', impressoras:1, paginas:500, custo:25, pct_custo:33.3, sem_preco:true}]});
         out.tabela = c.els.cLinhas.innerHTML; out.col = c.els.cColuna.textContent;
         out.aviso = c.els.cAviso.classList.contains('hidden');
@@ -284,6 +285,9 @@ def test_custos_periodos_valor_e_tabela():
     assert r["trinta"] == ["2026-11-30", "2026-12-29"] and r["ano"] == ["2026-01-01", "2026-12-29"]
     assert r["virada"] == ["2026-12-01", "2026-12-31"] and r["br"] == "01/12/2026"
     assert r["valores"] == [0.045, 0.05, 2, None, None, None, None]
+    assert r["hoje"] == ["2026-12-29", "2026-12-29"] and r["ontem"] == ["2026-12-28", "2026-12-28"]
+    assert r["ontem1"] == ["2026-12-31", "2026-12-31"]                      # virada de ano
+    assert ">900<" in r["tabela"] and ">300<" in r["tabela"] and "—" in r["tabela"]    # RH (sem detalhe) mostra traço
     assert "&lt;b&gt;TI" in r["tabela"] and "<b>TI" not in r["tabela"] and "sem preço" in r["tabela"]
     assert r["col"] == "Departamento" and r["aviso"] is True
 
