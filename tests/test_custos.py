@@ -1,0 +1,162 @@
+"""Contador de páginas, preço por página com data de início e relatório de custos."""
+from datetime import date
+
+import pytest
+
+import database
+from modules import custos
+from tests.auth_helpers import entrar_como
+
+
+@pytest.fixture
+def banco(tmp_path, monkeypatch):
+    monkeypatch.setattr(database, "DB_PATH", str(tmp_path / "t.db"))
+    database.init_db()
+    custos._gravado.clear()
+    return tmp_path
+
+
+def imp(nome, ip, **extra):
+    return database.criar_impressora({"nome": nome, "ip": ip, **extra})
+
+
+def leituras(iid, *pares):
+    database.salvar_contadores([(iid, dia, v) for dia, v in pares])
+
+
+def linha(rel, grupo):
+    return next(l for l in rel["linhas"] if l["grupo"] == grupo)
+
+
+def test_paginas_sao_a_diferenca_entre_dias_e_o_primeiro_dia_so_serve_de_base(banco):
+    a = imp("A", "10.0.0.1", empresa="Acme")
+    leituras(a, ("2026-12-01", 1000), ("2026-12-02", 1100), ("2026-12-05", 1150))
+    r = custos.relatorio("2026-12-01", "2026-12-31", agrupar="empresa")
+    assert linha(r, "Acme")["paginas"] == 150            # 100 + 50; os 1000 anteriores não contam
+
+
+def test_periodo_conta_so_o_que_caiu_dentro_dele(banco):
+    a = imp("A", "10.0.0.1", empresa="Acme")
+    leituras(a, ("2026-11-30", 1000), ("2026-12-01", 1010), ("2026-12-15", 1100), ("2027-01-02", 1300))
+    assert linha(custos.relatorio("2026-12-01", "2026-12-31"), "Acme")["paginas"] == 100
+    assert linha(custos.relatorio("2026-11-01", "2026-11-30"), "Acme")["paginas"] == 0
+
+
+def test_contador_que_diminui_e_tratado_como_reset(banco):
+    a = imp("A", "10.0.0.1", empresa="Acme")
+    leituras(a, ("2026-12-01", 5000), ("2026-12-02", 5100), ("2026-12-03", 30))
+    assert linha(custos.relatorio("2026-12-01", "2026-12-31"), "Acme")["paginas"] == 130
+
+
+def test_preco_padrao_preco_do_modelo_e_mudanca_de_preco_nao_mexe_no_passado(banco):
+    database.criar_item("modelos", "Ricoh X")
+    a = imp("A", "10.0.0.1", empresa="Acme", modelo="Ricoh X")
+    b = imp("B", "10.0.0.2", empresa="Acme")
+    leituras(a, ("2026-12-01", 0), ("2026-12-10", 100), ("2026-12-20", 200))
+    leituras(b, ("2026-12-01", 0), ("2026-12-10", 100))
+    database.criar_preco("", 0.05, "2026-01-01")                 # padrão
+    database.criar_preco("Ricoh X", 0.02, "2026-01-01")          # só desse modelo
+    database.criar_preco("Ricoh X", 0.04, "2026-12-15")          # mudou no meio do mês
+    r = custos.relatorio("2026-12-01", "2026-12-31", agrupar="modelo")
+    # Ricoh X: 100 páginas no dia 10 (a R$ 0,02) + 100 no dia 20 (a R$ 0,04) = 2 + 4
+    assert linha(r, "Ricoh X")["custo"] == 6.0 and linha(r, "Ricoh X")["paginas"] == 200
+    assert linha(r, "(sem modelo)")["custo"] == 5.0                # preço padrão: 100 x 0,05
+    assert r["total"] == {"impressoras": 2, "paginas": 300, "custo": 11.0}
+    assert linha(r, "Ricoh X")["pct_custo"] == round(100 * 6 / 11, 1)
+
+
+def test_sem_preco_conta_as_paginas_e_avisa(banco):
+    a = imp("A", "10.0.0.1", empresa="Acme")
+    leituras(a, ("2026-12-01", 0), ("2026-12-02", 40))
+    r = custos.relatorio("2026-12-01", "2026-12-31")
+    assert linha(r, "Acme")["paginas"] == 40 and linha(r, "Acme")["custo"] == 0
+    assert linha(r, "Acme")["sem_preco"] and r["sem_preco"] == 1 and not r["tem_preco_padrao"]
+
+
+def test_filtros_e_agrupamentos(banco):
+    database.criar_preco("", 0.1, "2026-01-01")
+    a = imp("A", "10.0.0.1", empresa="Acme", departamento="TI")
+    b = imp("B", "10.0.0.2", empresa="Acme", departamento="RH")
+    c = imp("C", "10.0.0.3", empresa="Beta", departamento="TI")
+    for i in (a, b, c):
+        leituras(i, ("2026-12-01", 0), ("2026-12-02", 10))
+    r = custos.relatorio("2026-12-01", "2026-12-31", empresa="Acme", agrupar="departamento")
+    assert {l["grupo"] for l in r["linhas"]} == {"TI", "RH"} and r["total"]["paginas"] == 20
+    r = custos.relatorio("2026-12-01", "2026-12-31", departamento="TI", agrupar="empresa")
+    assert {l["grupo"]: l["custo"] for l in r["linhas"]} == {"Acme": 1.0, "Beta": 1.0}
+    r = custos.relatorio("2026-12-01", "2026-12-31", agrupar="impressora")
+    assert len(r["linhas"]) == 3 and "A (10.0.0.1)" in {l["grupo"] for l in r["linhas"]}
+
+
+def test_datas_invalidas_viram_o_mes_atual_e_invertidas_sao_trocadas(banco):
+    r = custos.relatorio("lixo", None)
+    hoje = date.today()
+    assert r["de"] == hoje.replace(day=1).isoformat() and r["ate"] == hoje.isoformat()
+    r = custos.relatorio("2026-12-31", "2026-12-01")
+    assert (r["de"], r["ate"]) == ("2026-12-01", "2026-12-31")
+
+
+def test_registrar_contadores_grava_uma_vez_por_valor(banco):
+    a = imp("A", "10.0.0.1")
+    hoje = date(2026, 12, 29)
+    assert custos.registrar_contadores([{"id": a, "contador": 500}], hoje) == 1
+    assert custos.registrar_contadores([{"id": a, "contador": 500}], hoje) == 0     # igual: não regrava
+    assert custos.registrar_contadores([{"id": a, "contador": 520}], hoje) == 1
+    assert custos.registrar_contadores([{"id": a, "contador": None}, {"id": None, "contador": 3}], hoje) == 0
+    assert database.listar_contadores() == [(a, "2026-12-29", 520)]
+
+
+def test_renomear_e_excluir_modelo_levam_os_precos_junto(banco):
+    m = database.criar_item("modelos", "Ricoh X")
+    database.criar_preco("Ricoh X", 0.03, "2026-01-01")
+    database.renomear_item("modelos", m["id"], "Ricoh Y")
+    assert [p["modelo"] for p in database.listar_precos()] == ["Ricoh Y"]
+    database.excluir_item("modelos", m["id"])
+    assert database.listar_precos() == []
+
+
+def test_excluir_impressora_leva_o_contador_junto(banco):
+    a = imp("A", "10.0.0.1")
+    leituras(a, ("2026-12-01", 1))
+    database.excluir_impressora(a)
+    assert database.listar_contadores() == []
+
+
+# ─── HTTP ────────────────────────────────────────────────
+@pytest.fixture
+def cli(banco, monkeypatch):
+    import app as app_mod
+    app_mod.app.config["TESTING"] = True
+    return app_mod.app.test_client()
+
+
+def test_so_editor_ve_custos_e_so_admin_muda_preco(cli):
+    assert cli.get("/custos/relatorio").status_code == 401
+    entrar_como(cli, "visualizador")
+    assert cli.get("/custos/relatorio").status_code == 403
+    entrar_como(cli, "editor")
+    assert cli.get("/custos/relatorio").status_code == 200
+    assert cli.get("/custos/precos").status_code == 200
+    assert cli.post("/custos/precos", json={"valor": 0.05}).status_code == 403
+
+
+def test_admin_define_preco_valida_entrada_e_remove(cli):
+    entrar_como(cli, "admin")
+    assert cli.post("/custos/precos", json={"valor": "0,045", "desde": "2026-12-01"}).status_code == 201
+    assert database.listar_precos()[0]["valor"] == 0.045
+    for ruim in ({"valor": "abc"}, {"valor": -1}, {"valor": True}, {"valor": 1, "desde": "ontem"},
+                 {"valor": 1, "modelo": "Não cadastrado"}):
+        assert cli.post("/custos/precos", json=ruim).status_code == 400, ruim
+    pid = database.listar_precos()[0]["id"]
+    assert cli.delete(f"/custos/precos/{pid}").status_code == 200
+    assert cli.delete(f"/custos/precos/{pid}").status_code == 404
+
+
+def test_csv_do_relatorio_tem_total_e_virgula_decimal(cli):
+    entrar_como(cli, "admin")
+    a = database.criar_impressora({"nome": "A", "ip": "10.0.0.1", "empresa": "=Acme"})
+    database.salvar_contadores([(a, "2026-12-01", 0), (a, "2026-12-02", 100)])
+    database.criar_preco("", 0.05, "2026-01-01")
+    r = cli.get("/custos/relatorio.csv?de=2026-12-01&ate=2026-12-31&agrupar=empresa")
+    texto = r.get_data(as_text=True)
+    assert r.status_code == 200 and "'=Acme;1;100;5,00;100,0" in texto and "TOTAL;1;100;5,00" in texto

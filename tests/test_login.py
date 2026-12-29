@@ -64,8 +64,8 @@ def test_login_correto_abre_sessao_e_informa_permissoes(cli):
     r = entrar(cli)
     j = r.get_json()
     assert r.status_code == 200 and j["sucesso"] and j["papel"] == "admin" and j["usuario"] == "paulo"
-    assert j["permissoes"] == {"ver": True, "editar_impressoras": True,
-                               "configurar_alertas": True, "gerenciar_usuarios": True}
+    assert j["permissoes"] == {"ver": True, "editar_impressoras": True, "ver_custos": True, "editar_precos": True,
+                               "ver_auditoria": True, "configurar_alertas": True, "gerenciar_usuarios": True}
     assert cli.post("/protegida").status_code == 200
     st = cli.get("/auth/status").get_json()
     assert st["autenticado"] and st["papel"] == "admin"
@@ -82,9 +82,10 @@ def test_permissoes_por_papel(cli):
     r = cli.post("/so-editor")
     assert r.status_code == 403 and r.get_json()["papel_necessario"] == "editor"
     p = cli.get("/auth/status").get_json()["permissoes"]
-    assert p == {"ver": True, "editar_impressoras": False, "configurar_alertas": False, "gerenciar_usuarios": False}
-    assert auth.permissoes_do_papel("editor") == {"ver": True, "editar_impressoras": True,
-                                                  "configurar_alertas": False, "gerenciar_usuarios": False}
+    nada = {"ver": True, "editar_impressoras": False, "ver_custos": False, "editar_precos": False,
+            "ver_auditoria": False, "configurar_alertas": False, "gerenciar_usuarios": False}
+    assert p == nada
+    assert auth.permissoes_do_papel("editor") == {**nada, "editar_impressoras": True, "ver_custos": True}
 
 
 def test_senha_errada_e_usuario_inexistente_tem_a_mesma_resposta(cli):

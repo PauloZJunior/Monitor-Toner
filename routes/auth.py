@@ -40,12 +40,26 @@ _NIVEL = {papel: i for i, papel in enumerate(PAPEIS)}
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 
 
+def auditar(acao, alvo="", detalhe="", usuario=None):
+    """Anota no log de auditoria quem fez o quê. Nunca derruba a ação principal."""
+    try:
+        if usuario is None:
+            u = usuario_atual()
+            usuario = u["usuario"] if u else ""
+        database.registrar_auditoria(usuario, acao, alvo, detalhe, request.remote_addr or "")
+    except Exception:
+        logger.exception("Não foi possível registrar a auditoria (%s)", acao)
+
+
 def permissoes_do_papel(papel):
     """O que a interface pode mostrar. A checagem de verdade é sempre feita no servidor."""
     n = _NIVEL.get(papel, -1)
     return {
         "ver":                 n >= _NIVEL["visualizador"],
         "editar_impressoras":  n >= _NIVEL["editor"],
+        "ver_custos":          n >= _NIVEL["editor"],
+        "editar_precos":       n >= _NIVEL["admin"],
+        "ver_auditoria":       n >= _NIVEL["admin"],
         "configurar_alertas":  n >= _NIVEL["admin"],
         "gerenciar_usuarios":  n >= _NIVEL["admin"],
     }
@@ -216,6 +230,7 @@ def login():
         _esperar_apos_falha()
         restantes = MAX_TENTATIVAS - len(tentativas)
         logger.warning("Login recusado: usuário=%r ip=%s", nome_usuario, ip)
+        auditar("login_falha", nome_usuario[:64], "usuário ou senha incorretos", usuario=nome_usuario[:64])
         return jsonify({
             "erro": f"Usuário ou senha incorretos. {restantes} tentativa(s) restante(s)."
         }), 403
@@ -230,6 +245,7 @@ def login():
     _abrir_sessao(u)
     database.registrar_login(u["id"])
     logger.info("Login: usuário=%r papel=%s ip=%s", u["usuario"], u["papel"], ip)
+    auditar("login", u["usuario"], "", usuario=u["usuario"])
 
     return jsonify({
         "sucesso":      True,
@@ -281,4 +297,5 @@ def trocar_minha_senha():
     versao = database.definir_senha_usuario(u["id"], gerar_hash(nova))
     session["sv"] = versao                 # esta sessão continua valendo; as demais caem
     logger.info("Senha trocada pelo próprio usuário: %r", u["usuario"])
+    auditar("senha_propria", u["usuario"])
     return jsonify({"sucesso": True, "mensagem": "Senha alterada"})

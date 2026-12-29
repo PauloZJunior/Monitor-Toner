@@ -21,7 +21,8 @@ from datetime import datetime
 from config import (
     POLL_INTERVAL_SEGUNDOS, FORCAR_MIN_SEGUNDOS, HISTORICO_RETENCAO_DIAS,
 )
-from database import listar_impressoras, limpar_historico_antigo, salvar_dados_descobertos
+from database import listar_impressoras, limpar_auditoria_antiga, limpar_historico_antigo, salvar_dados_descobertos
+from modules.custos import registrar_contadores
 from modules.scanner import consultar_todas, consultar_impressora
 from modules.historico import registrar_lote, obter_sparklines
 from modules.notificacao import agendar_notificacoes
@@ -64,6 +65,11 @@ def _pos_processar(resultados):
             r["sparkline"] = sparks.get(r.get("id"), [])
     except Exception as e:
         logger.error(f"Falha ao ler sparklines: {e}")
+
+    try:
+        registrar_contadores(resultados)
+    except Exception as e:
+        logger.error(f"Falha ao gravar contador de páginas: {e}")
 
     try:
         agendar_notificacoes(resultados)
@@ -170,6 +176,7 @@ def _loop():
             try:
                 n = limpar_historico_antigo(dias=HISTORICO_RETENCAO_DIAS)
                 logger.info(f"Limpeza do histórico: {n} registros removidos")
+                limpar_auditoria_antiga(dias=365)
             except Exception as e:
                 logger.error(f"Erro na limpeza do histórico: {e}")
             ultima_limpeza = time.time()

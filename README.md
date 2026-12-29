@@ -25,6 +25,8 @@ Feito para ambientes com múltiplas impressoras de fabricantes diferentes (Samsu
 - **Formulários protegidos**: clicar fora das janelas de cadastro, usuários e alertas não as fecha, e fechar com campos alterados e não salvos pergunta antes de descartar.
 - **"Despertar" impressoras** — tenta reativar equipamentos em modo de economia de energia.
 - **Usuários e permissões** (bcrypt): visualizador (só vê), editor (cadastra/edita/exclui impressoras) e admin (alertas, webhooks e usuários). O painel exige login.
+- **Custos de impressão** (botão **Custos**, editor ou admin): o painel lê o contador de páginas das impressoras por SNMP (`prtMarkerLifeCount`, `1.3.6.1.2.1.43.10.2.1.4.1.1`), guarda o último valor de cada dia e calcula páginas e custo por **empresa, departamento, modelo ou impressora**, com filtros e período (mês, mês passado, 30 dias, ano ou datas livres) e exportação CSV. O **preço por página** é configurado no próprio painel (admin), por modelo ou como padrão, cada um com uma **data de início**: ao mudar o valor, cadastre o novo com a data da mudança — os períodos anteriores continuam com o preço antigo. A contagem começa na primeira leitura do contador depois da atualização (não há dado retroativo); impressoras sem contador SNMP (etiquetadoras, alguns modelos) não entram. O custo usa a empresa/departamento atuais de cada impressora.
+- **Auditoria** (botão de documento, só admin): registra quem fez o quê (login e tentativas falhas, impressoras, cadastros, usuários, preços, alertas), com filtros e busca. Senhas, communities e a URL do webhook nunca são gravadas; os registros ficam por 1 ano.
 - **Tema claro/escuro**, com preferência salva no navegador.
 - Interface totalmente responsiva, sem frameworks de frontend (HTML + CSS + JS puro).
 
@@ -163,8 +165,8 @@ Tudo exige login (`POST /auth/login` com `usuario` e `senha`); só a página, os
 | Papel          | Pode                                                                                  |
 |----------------|----------------------------------------------------------------------------------------|
 | `visualizador` | ver o painel, o histórico e exportar o CSV                                              |
-| `editor`       | + cadastrar, editar e excluir impressoras (e ver a community SNMP) e "Despertar"        |
-| `admin`        | + alertas e webhook, criar/excluir/bloquear usuários e definir o papel de cada um       |
+| `editor`       | + cadastrar, editar e excluir impressoras (e ver a community SNMP), "Despertar" e ver os custos |
+| `admin`        | + alertas e webhook, usuários e papéis, preços por página e auditoria                    |
 
 O papel e o bloqueio são conferidos a cada pedido: bloquear, excluir ou rebaixar um usuário vale na hora, mesmo com a sessão aberta. Trocar ou redefinir a senha encerra as outras sessões do usuário. Ninguém consegue bloquear, excluir ou rebaixar a si mesmo, e o banco recusa deixar o sistema sem administrador ativo.
 
@@ -184,6 +186,10 @@ O papel e o bloqueio são conferidos a cada pedido: bloquear, excluir ou rebaixa
 | POST   | `/gerenciar/cadastros/<tipo>` 🔒 | Adiciona item (`{"nome": ...}`); nome repetido (mesmo com outra caixa/acento) dá 409 |
 | PUT    | `/gerenciar/cadastros/<tipo>/<id>` 🔒 | Renomeia; as impressoras acompanham         |
 | DELETE | `/gerenciar/cadastros/<tipo>/<id>` 🔒 | Exclui; em uso dá 409 e exige `?forcar=1`   |
+| GET    | `/custos/relatorio` 🔒          | Páginas e custo (`de`, `ate`, `agrupar`=empresa/departamento/modelo/impressora, `empresa`, `departamento`, `modelo`); `/custos/relatorio.csv` exporta |
+| GET/POST | `/custos/precos` 🔒           | Lista / define o preço por página (`modelo` vazio = padrão, `valor`, `desde`); POST só admin |
+| DELETE | `/custos/precos/<id>` 🔒        | Remove um preço (admin)                         |
+| GET    | `/auditoria` 🔒                 | Registro de auditoria paginado (admin; `usuario`, `acao`, `de`, `ate`, `q`, `pagina`) |
 | GET    | `/historico/impressoras/<id>`   | Histórico detalhado + previsão de esgotamento   |
 | GET    | `/notificacao/config` 🔒        | Retorna configuração de notificações            |
 | GET    | `/metrics` 🔒                   | Métricas Prometheus (sessão admin ou `METRICS_TOKEN`) |

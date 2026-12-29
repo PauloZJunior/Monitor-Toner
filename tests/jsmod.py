@@ -58,7 +58,7 @@ _MODELO = textwrap.dedent("""
     console.log(JSON.stringify(await fn(run, c)));
 """)
 
-ARQUIVOS = ["state.js", "cadastros.js", "theme.js", "sparkline.js", "filters.js", "render.js", "api.js", "auth.js", "wake.js",
+ARQUIVOS = ["state.js", "cadastros.js", "custos.js", "auditoria.js", "theme.js", "sparkline.js", "filters.js", "render.js", "api.js", "auth.js", "wake.js",
             "descarte.js", "crud.js", "historico.js", "notificacao.js", "usuarios.js", "painel.js", "events.js"]
 
 

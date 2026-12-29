@@ -358,7 +358,7 @@ def test_cadastrar_listas_dropdowns_cartoes_e_titulo(pagina):
     pg = pagina
     entrar(pg, "admin", "admin123")
     pg.wait_for_selector("text=Toner Historico")
-    assert "Cadastrar" in pg.inner_text("#btnGerenciar")
+    assert "Cadastrar" in pg.text_content("#btnGerenciar")
 
     # cartões do resumo filtram
     pg.click(".summary-item.s-offline")
@@ -406,4 +406,41 @@ def test_cadastrar_listas_dropdowns_cartoes_e_titulo(pagina):
     pg.click("#tituloHome")
     pg.wait_for_selector("text=Toner Historico")
     # o 409 é a recusa do nome repetido, provocada de propósito
+    assert [e for e in erros_de_rede_esperados(pg.erros) if "409" not in e] == [], pg.erros
+
+
+def test_custos_e_auditoria(pagina):
+    import database
+    pg = pagina
+    entrar(pg, "admin", "admin123")
+    pg.wait_for_selector("text=Toner Historico")
+    ids = [i["id"] for i in database.listar_impressoras(apenas_ativas=False)]
+    database.salvar_contadores([(ids[0], "2026-12-01", 1000), (ids[0], "2026-12-10", 1100)])
+
+    pg.click("#btnCustos")
+    pg.wait_for_selector("#custosBackdrop:not(.hidden)")
+    pg.select_option("#cPeriodo", "custom")
+    pg.fill("#cDe", "2026-12-01"); pg.fill("#cAte", "2026-12-31")
+    expect(pg.locator("#cTotalPaginas")).to_have_text("100")
+    assert "sem preço" in pg.inner_text("#cLinhas") or "preço" in pg.inner_text("#cAviso")
+
+    # define o preço padrão e vê o custo
+    pg.fill("#pValor", "0,05"); pg.fill("#pDesde", "2026-01-01")
+    pg.click("#cPrecoForm button[type=submit]")
+    pg.wait_for_selector("#custosAlert.alert-success")
+    expect(pg.locator("#cTotalCusto")).to_contain_text("5,00")
+    expect(pg.locator("#cPrecosLista")).to_contain_text("vigente")
+    pg.select_option("#cAgrupar", "impressora")
+    expect(pg.locator("#cColuna")).to_have_text("Impressora")
+    pg.click("#btnFecharCustos")
+    assert not visivel(pg, "#custosBackdrop")
+
+    # auditoria registrou o preço
+    pg.click("#btnAuditoria")
+    pg.wait_for_selector("#auditoriaBackdrop:not(.hidden)")
+    expect(pg.locator("#aLinhas")).to_contain_text("Preço por página definido")
+    pg.fill("#aBusca", "padrão")
+    expect(pg.locator("#aLinhas tr")).to_have_count(1)
+    pg.keyboard.press("Escape")
+    assert not visivel(pg, "#auditoriaBackdrop")
     assert [e for e in erros_de_rede_esperados(pg.erros) if "409" not in e] == [], pg.erros

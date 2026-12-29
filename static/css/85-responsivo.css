@@ -22,3 +22,10 @@
   .auto-refresh{font-size:.65rem;padding:.42rem .7rem;}
 }
 
+
+/* Cabeçalho cheio (Alertas, Usuários, Custos, Auditoria, Cadastrar): em telas médias os botões da direita
+   mostram só o ícone (o texto continua no title/aria-label) para nada ser cortado. */
+@media(min-width:641px) and (max-width:1700px){
+  .header-right .btn > span:not(.notif-dot-wrap),.header-right .btn-notif-lbl{display:none;}
+  .header-right .btn{padding:.42rem .6rem;}
+}

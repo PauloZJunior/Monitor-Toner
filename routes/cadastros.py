@@ -14,12 +14,16 @@ from database import (
     TIPOS, CadastroErro, ItemDuplicado, ItemEmUso,
     listar_itens, criar_item, renomear_item, excluir_item,
 )
-from routes.auth import requer_papel
+from routes.auth import auditar, requer_papel
 from modules.poller import invalidar
 
 logger = logging.getLogger("monitor_toner.cadastros")
 
 cadastros_bp = Blueprint("cadastros", __name__, url_prefix="/gerenciar/cadastros")
+
+
+def _nome_atual(tipo, id_):
+    return next((i["nome"] for i in listar_itens(tipo) if i["id"] == id_), "")
 
 
 def _nome():
@@ -48,6 +52,7 @@ def criar(tipo):
     if tipo not in TIPOS:
         return jsonify({"erro": "Tipo de cadastro desconhecido"}), 404
     item = criar_item(tipo, _nome())
+    auditar("cadastro_criado", item["nome"], TIPOS[tipo][2])
     return jsonify({"sucesso": True, **item}), 201
 
 
@@ -56,7 +61,9 @@ def criar(tipo):
 def renomear(tipo, id_):
     if tipo not in TIPOS:
         return jsonify({"erro": "Tipo de cadastro desconhecido"}), 404
+    antigo = _nome_atual(tipo, id_)
     item = renomear_item(tipo, id_, _nome())
+    auditar("cadastro_renomeado", item["nome"], f"{TIPOS[tipo][2]}: {antigo} → {item['nome']}")
     invalidar()                      # os cartões mostram o nome: atualiza já
     return jsonify({"sucesso": True, **item})
 
@@ -66,6 +73,8 @@ def renomear(tipo, id_):
 def excluir(tipo, id_):
     if tipo not in TIPOS:
         return jsonify({"erro": "Tipo de cadastro desconhecido"}), 404
+    nome = _nome_atual(tipo, id_)
     afetadas = excluir_item(tipo, id_, forcar=request.args.get("forcar") in ("1", "true"))
+    auditar("cadastro_excluido", nome, f"{TIPOS[tipo][2]}" + (f"; {afetadas} impressora(s) ficaram sem valor" if afetadas else ""))
     invalidar()
     return jsonify({"sucesso": True, "impressoras_afetadas": afetadas})

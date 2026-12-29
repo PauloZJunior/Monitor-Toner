@@ -86,6 +86,12 @@ def item_existe(tipo, nome):
         return canonico(conn, tipo, nome, criar=False) is not None
 
 
+def nome_canonico(tipo, nome):
+    """O nome como está na lista (None se não estiver cadastrado)."""
+    with get_conn() as conn:
+        return canonico(conn, tipo, nome, criar=False)
+
+
 def normalizar_existentes(conn):
     """Junta as grafias que já estão nas impressoras (Operacional/OPERACIONAL) num item só.
     Vale a grafia que já está na lista; senão, a mais usada. Pode rodar quantas vezes quiser."""
@@ -149,6 +155,8 @@ def renomear_item(tipo, id_, nome):
             raise ItemDuplicado(f"Já existe na lista: “{outro['nome']}”")
         conn.execute(f"UPDATE {tabela} SET nome=?, chave=? WHERE id=?", (nome, chave(nome), id_))
         conn.execute(f"UPDATE impressoras SET {coluna}=? WHERE {coluna}=?", (nome, atual["nome"]))
+        if tabela == "modelos":                      # o preço por página acompanha o modelo
+            conn.execute("UPDATE precos_pagina SET modelo=? WHERE modelo=?", (nome, atual["nome"]))
         conn.commit()
         return {"id": id_, "nome": nome}
 
@@ -166,5 +174,7 @@ def excluir_item(tipo, id_, forcar=False):
             raise ItemEmUso(n)
         conn.execute(f"UPDATE impressoras SET {coluna}='' WHERE {coluna}=?", (atual["nome"],))
         conn.execute(f"DELETE FROM {tabela} WHERE id=?", (id_,))
+        if tabela == "modelos":
+            conn.execute("DELETE FROM precos_pagina WHERE modelo=?", (atual["nome"],))
         conn.commit()
         return n

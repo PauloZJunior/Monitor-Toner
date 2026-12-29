@@ -16,6 +16,7 @@ from tests.auth_helpers import entrar_como
 from tests.fake_snmp import FakeSnmpAgent
 
 SYS = "1.3.6.1.2.1.1.5.0"
+CONTADOR = "1.3.6.1.2.1.43.10.2.1.4.1.1"
 D, MX, CU = ("1.3.6.1.2.1.43.11.1.1.6.1", "1.3.6.1.2.1.43.11.1.1.8.1", "1.3.6.1.2.1.43.11.1.1.9.1")
 
 
@@ -35,7 +36,7 @@ def ambiente(monkeypatch, tmp_path):
     monkeypatch.setattr(scanner, "TIMEOUT_PROBE", 0.6)
     monkeypatch.setattr(scanner, "TIMEOUT_OFFLINE", 0.4)
 
-    ag1 = FakeSnmpAgent(mib_toner("HP-A", 15), host="127.0.0.1")
+    ag1 = FakeSnmpAgent({**mib_toner("HP-A", 15), CONTADOR: 4321}, host="127.0.0.1")
     ag2 = FakeSnmpAgent(mib_toner("HP-B", 80), host="127.0.0.2", v1_only=True)
     portas = {"127.0.0.1": ag1.port, "127.0.0.2": ag2.port}
     orig = snmp_raw.snmp_get_many
@@ -72,6 +73,9 @@ def test_varredura_completa(ambiente, monkeypatch):
     assert por_nome["Critica"]["percentual"] == 15 and por_nome["Critica"]["cor_status"] == "baixo"
     assert por_nome["Antiga v1"]["percentual"] == 80 and por_nome["Antiga v1"]["status"] == "online"
     assert por_nome["Fora do ar"]["status"] == "offline"
+    # contador de páginas: lido junto, gravado por dia, e só de quem informa
+    assert por_nome["Critica"]["contador"] == 4321 and por_nome["Antiga v1"]["contador"] is None
+    assert [(i, v) for i, _, v in database.listar_contadores()] == [(por_nome["Critica"]["id"], 4321)]
     assert j["resumo"] == {**j["resumo"], "total": 3, "online": 2, "offline": 1}
     # offline custa ~1 timeout, em paralelo com as outras
     assert dt < 2.5, dt

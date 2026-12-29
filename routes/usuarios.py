@@ -16,7 +16,7 @@ import re
 from flask import Blueprint, jsonify, request
 import database
 from database import UsuarioErro
-from routes.auth import requer_papel, usuario_atual, validar_senha_nova, gerar_hash
+from routes.auth import auditar, requer_papel, usuario_atual, validar_senha_nova, gerar_hash
 
 logger = logging.getLogger("monitor_toner.usuarios")
 
@@ -71,6 +71,7 @@ def criar():
     except UsuarioErro as e:
         return _erro(str(e), 409)
     logger.info("Usuário %r criado por %r (papel=%s)", nome_usuario, _quem(), papel)
+    auditar("usuario_criado", nome_usuario, f"papel: {papel}")
     return jsonify({"sucesso": True, "id": novo_id, "mensagem": "Usuário criado"}), 201
 
 
@@ -97,6 +98,9 @@ def atualizar(id_):
         return _erro(str(e), 409)
     logger.info("Usuário %r alterado por %r: %s", alvo["usuario"], _quem(),
                 {k: v for k, v in (("nome", nome), ("papel", papel), ("ativo", ativo)) if v is not None})
+    mudou = [f"{k}: {a} → {n}" for k, a, n in (("papel", alvo["papel"], papel), ("nome", alvo["nome"], nome),
+             ("ativo", bool(alvo["ativo"]), ativo)) if n is not None and n != a]
+    auditar("usuario_alterado", alvo["usuario"], "; ".join(mudou) or "sem mudanças")
     return jsonify({"sucesso": True, "mensagem": "Usuário atualizado"})
 
 
@@ -115,6 +119,7 @@ def redefinir_senha(id_):
         return _erro(msg)
     database.definir_senha_usuario(id_, gerar_hash(senha))
     logger.info("Senha de %r redefinida por %r", alvo["usuario"], _quem())
+    auditar("usuario_senha", alvo["usuario"], "senha redefinida por um administrador")
     return jsonify({"sucesso": True, "mensagem": "Senha redefinida. As sessões abertas desse usuário foram encerradas."})
 
 
@@ -131,4 +136,5 @@ def excluir(id_):
     except UsuarioErro as e:
         return _erro(str(e), 409)
     logger.info("Usuário %r excluído por %r", alvo["usuario"], _quem())
+    auditar("usuario_excluido", alvo["usuario"])
     return jsonify({"sucesso": True, "mensagem": "Usuário excluído"})

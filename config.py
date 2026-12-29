@@ -39,6 +39,7 @@ OID_MAC         = "1.3.6.1.2.1.2.2.1.6.1"
 OID_MAC_ALT     = ["1.3.6.1.2.1.2.2.1.6.2", "1.3.6.1.2.1.2.2.1.6.3"]   # outras interfaces, se a 1 vier vazia
 # Onde as impressoras costumam informar o MODELO (por ordem de preferência)
 OID_HR_DEVICE_DESCR = "1.3.6.1.2.1.25.3.2.1.3.1"      # HOST-RESOURCES: "EPSON L3250 Series"
+OID_CONTADOR        = "1.3.6.1.2.1.43.10.2.1.4.1.1"     # prtMarkerLifeCount: páginas impressas na vida da impressora
 OID_PRT_NAME        = "1.3.6.1.2.1.43.5.1.1.16.1"     # Printer MIB: prtGeneralPrinterName
 OID_SUPPLY_DESC = "1.3.6.1.2.1.43.11.1.1.6.1"
 OID_SUPPLY_MAX  = "1.3.6.1.2.1.43.11.1.1.8.1"

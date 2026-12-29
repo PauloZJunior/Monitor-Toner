@@ -5,7 +5,7 @@ Blueprint: /notificacao
 from flask import Blueprint, jsonify, request
 from database import get_config_notificacao, salvar_config_notificacao
 from modules.notificacao import testar_email, testar_webhook, _obfuscar_senha, url_webhook_valida, webhook_destino_proibido
-from routes.auth import requer_papel
+from routes.auth import auditar, requer_papel
 
 notificacao_bp = Blueprint("notificacao", __name__, url_prefix="/notificacao")
 
@@ -45,7 +45,12 @@ def salvar_config():
     elif configs.get("email_senha"):
         # Ofusca a senha antes de salvar
         configs["email_senha"] = _obfuscar_senha(configs["email_senha"])
+    antes = get_config_notificacao()
     salvar_config_notificacao(configs)
+    # só os NOMES dos campos que mudaram: senha e URL do webhook não vão para o log
+    mudou = sorted(k for k, v in configs.items() if str(antes.get(k, "")) != str(v) and k != "email_senha") \
+        + (["email_senha"] if configs.get("email_senha") and configs["email_senha"] != antes.get("email_senha") else [])
+    auditar("alertas_config", "alertas", "campos alterados: " + (", ".join(mudou) or "nenhum"))
     return jsonify({"sucesso": True, "mensagem": "Configurações salvas"})
 
 

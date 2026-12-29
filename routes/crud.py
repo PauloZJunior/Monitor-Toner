@@ -18,7 +18,7 @@ from database import (
     criar_impressora, atualizar_impressora, excluir_impressora,
     TIPOS, item_existe,
 )
-from routes.auth import requer_papel, tem_papel
+from routes.auth import auditar, requer_papel, tem_papel
 from modules.poller import invalidar
 
 logger = logging.getLogger("monitor_toner.crud")
@@ -108,6 +108,29 @@ def buscar(id_):
     return jsonify(imp)
 
 
+# ─── AUDITORIA: texto do que mudou ───────────────────
+_ROTULOS = {"nome": "nome", "ip": "IP", "empresa": "empresa", "departamento": "departamento", "modelo": "modelo",
+            "tipo": "tipo", "serial": "série", "mac": "MAC", "community": "community", "ativo": "ativo"}
+
+
+def _resumo(imp):
+    partes = [f'{_ROTULOS[k]}: {imp.get(k)}' for k in ("empresa", "departamento", "modelo", "tipo") if imp.get(k)]
+    return "; ".join(partes)
+
+
+def _diferencas(antes, depois):
+    mudou = []
+    for k, rotulo in _ROTULOS.items():
+        a, d = antes.get(k), depois.get(k)
+        if a == d:
+            continue
+        if k == "community":                      # não registra o valor da community
+            mudou.append("community alterada")
+        else:
+            mudou.append(f"{rotulo}: {a if a not in (None, '') else '—'} → {d if d not in (None, '') else '—'}")
+    return "; ".join(mudou) or "sem mudanças"
+
+
 # ─── ESCRITA (editor ou admin) ───────────────────────
 @crud_bp.route("/impressoras", methods=["POST"])
 @requer_papel("editor")
@@ -124,6 +147,8 @@ def criar():
 
     try:
         novo_id = criar_impressora(dados_limpos)
+        auditar("impressora_criada", f'{dados_limpos["nome"]} ({dados_limpos["ip"]})',
+                _resumo(buscar_por_id(novo_id)))
         invalidar()
         return jsonify({
             "sucesso": True,
@@ -158,8 +183,11 @@ def atualizar(id_):
         }), 409
 
     try:
+        antes = buscar_por_id(id_)
         dados_limpos["ativo"] = dados.get("ativo", 1)
         atualizar_impressora(id_, dados_limpos)
+        depois = buscar_por_id(id_)
+        auditar("impressora_editada", f'{depois["nome"]} ({depois["ip"]})', _diferencas(antes, depois))
         invalidar()
         return jsonify({"sucesso": True, "mensagem": "Impressora atualizada com sucesso"})
     except Exception:
@@ -175,7 +203,9 @@ def excluir(id_):
         return jsonify({"erro": "Impressora não encontrada"}), 404
 
     try:
+        antes = buscar_por_id(id_)
         excluir_impressora(id_)
+        auditar("impressora_excluida", f'{antes["nome"]} ({antes["ip"]})', _resumo(antes))
         invalidar()
         return jsonify({"sucesso": True, "mensagem": "Impressora removida com sucesso"})
     except Exception:
