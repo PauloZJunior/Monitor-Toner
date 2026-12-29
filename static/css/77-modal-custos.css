@@ -18,7 +18,7 @@
 .custos-tabela tbody tr:last-child td{border-bottom:none;}
 .custos-tabela .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .custos-tabela tfoot td{font-weight:700;background:var(--bg3);border-top:1px solid var(--border2, var(--border));}
-.custos-tabela .barra-col{width:22%;}
+.custos-tabela .barra-col{width:11%;}
 .custos-barra{height:.5rem;border-radius:99px;background:var(--bg2);overflow:hidden;min-width:70px;}
 .custos-barra>span{display:block;height:100%;background:var(--accent);border-radius:99px;}
 .custos-sem-preco{color:var(--medio,#c98a00);font-size:.7rem;font-weight:600;margin-left:.35rem;}

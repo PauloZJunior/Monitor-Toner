@@ -14,7 +14,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 
 from config import (OID_SYS_NAME, OID_SYS_DESCR, OID_SERIAL, OID_MAC, OID_MAC_ALT,
-                    OID_HR_DEVICE_DESCR, OID_PRT_NAME, OID_RICOH_SERIAL, SNMP_MAX_WORKERS, OID_CONTADOR)
+                    OID_HR_DEVICE_DESCR, OID_PRT_NAME, OID_RICOH_SERIAL, SNMP_MAX_WORKERS, OID_CONTADOR,
+                    OID_CONTADOR_RICOH_IMPRESSAO, OID_CONTADOR_RICOH_COPIAS)
 # Estes nomes continuam acessíveis como modules.scanner.<nome> (testes e outros módulos usam).
 from modules.descoberta import (            # noqa: F401
     _formatar_mac, _texto, _limpar_modelo, escolher_modelo, _respondeu,
@@ -124,6 +125,19 @@ def _modelo_do_snmp(v):
     return escolher_modelo(v) or ""
 
 
+def _contadores_ricoh(resultado, community):
+    """Ricoh separa impressão e cópia no MIB próprio (os outros fabricantes só informam o total).
+    O que sobra do total (relatórios, fax etc.) o painel calcula na hora de mostrar."""
+    v = snmp_get_many(resultado["ip"], community, [OID_CONTADOR_RICOH_IMPRESSAO, OID_CONTADOR_RICOH_COPIAS],
+                      timeout=TIMEOUT_PROBE, retries=0)
+    for chave, oid in (("contador_impressao", OID_CONTADOR_RICOH_IMPRESSAO), ("contador_copias", OID_CONTADOR_RICOH_COPIAS)):
+        try:
+            n = int(v.get(oid))
+            resultado[chave] = n if n >= 0 else None
+        except (TypeError, ValueError):
+            pass
+
+
 def _testar_tcp(ip, portas=PORTAS_ETIQUETA, timeout=1.0):
     """
     Conectividade da impressora de etiqueta.
@@ -160,7 +174,7 @@ def _novo_resultado(impressora):
         "mac":       impressora.get("mac") or None,
         "status":    "offline",
         "percentual": None,
-        "contador": None,
+        "contador": None, "contador_impressao": None, "contador_copias": None,
         "nivel": None, "nivel_max": None,
         "tintas": None,
         "cor_status": "offline",
@@ -233,6 +247,11 @@ def consultar_impressora(impressora):
         _serial_ricoh(resultado, community, falta, modelo)
 
         fabricante = detectar_fabricante(modelo)
+        if fabricante == "ricoh":
+            try:
+                _contadores_ricoh(resultado, community)
+            except Exception as e:                 # contador separado é um extra: nunca derruba a leitura do toner
+                logger.debug(f"Contadores Ricoh {ip} falharam: {e}")
 
         if fabricante == "epson":
             tintas = ler_toner_epson(ip, community)

@@ -11,6 +11,8 @@
       <div class="custos-filtros">
         <label class="filtro-campo"><span>Período</span>
           <span class="sel-wrap sel-wrap-full"><select class="sel sel-full" id="cPeriodo">
+            <option value="hoje">Hoje</option>
+            <option value="ontem">Ontem</option>
             <option value="mes">Este mês</option>
             <option value="mes_passado">Mês passado</option>
             <option value="30d">Últimos 30 dias</option>
@@ -48,7 +50,10 @@
       <div class="custos-tabela-wrap">
         <table class="custos-tabela">
           <thead><tr>
-            <th id="cColuna">Empresa</th><th class="num">Impressoras</th><th class="num">Páginas no período</th>
+            <th id="cColuna">Empresa</th><th class="num">Impressoras</th><th class="num" title="Impressas pelo computador/rede (só modelos que informam, como Ricoh)">Impressão</th>
+            <th class="num" title="Cópias feitas no equipamento (só modelos que informam, como Ricoh)">Cópias</th>
+            <th class="num" title="O que sobra do total: relatórios, fax etc. (só modelos que informam)">Relatórios</th>
+            <th class="num" title="Todas as páginas do período, de qualquer modelo">Total</th>
             <th class="num" title="Valor do contador da impressora na última leitura">Contador total</th>
             <th class="num">Custo</th><th class="barra-col">% do custo</th>
           </tr></thead>

@@ -109,7 +109,8 @@ def test_preco_padrao_preco_do_modelo_e_mudanca_de_preco_nao_mexe_no_passado(ban
     # Ricoh X: 100 páginas no dia 10 (a R$ 0,02) + 100 no dia 20 (a R$ 0,04) = 2 + 4
     assert linha(r, "Ricoh X")["custo"] == 6.0 and linha(r, "Ricoh X")["paginas"] == 200
     assert linha(r, "(sem modelo)")["custo"] == 5.0                # preço padrão: 100 x 0,05
-    assert r["total"] == {"impressoras": 2, "paginas": 300, "custo": 11.0, "contador": 300}
+    assert r["total"] == {"impressoras": 2, "paginas": 300, "custo": 11.0, "contador": 300,
+                          "impressao": 0, "copias": 0, "relatorios": 0}
     assert linha(r, "Ricoh X")["pct_custo"] == round(100 * 6 / 11, 1)
 
 
@@ -207,4 +208,43 @@ def test_csv_do_relatorio_tem_total_e_virgula_decimal(cli):
     database.criar_preco("", 0.05, "2026-01-01")
     r = cli.get("/custos/relatorio.csv?de=2026-12-01&ate=2026-12-31&agrupar=empresa")
     texto = r.get_data(as_text=True)
-    assert r.status_code == 200 and "'=Acme;1;100;5,00;100,0" in texto and "TOTAL;1;100;5,00" in texto
+    assert r.status_code == 200 and "'=Acme;1;0;0;0;100;100;5,00;100,0" in texto and "TOTAL;1;0;0;0;100;100;5,00" in texto
+
+
+def test_impressao_copias_e_relatorios_por_dia_e_periodo(banco):
+    a = imp("Ricoh", "10.0.0.1", empresa="Acme")
+    b = imp("HP", "10.0.0.2", empresa="Acme")
+    # dia 27: base; dia 28: +60 total (40 impressão, 15 cópia, 5 relatório); dia 29: +10 (4 impressão, 6 cópia)
+    database.salvar_contadores([(a, "2026-12-27", 1000, 700, 250)])
+    database.salvar_contadores([(a, "2026-12-28", 1060, 740, 265)])
+    database.salvar_contadores([(a, "2026-12-29", 1070, 744, 271)])
+    leituras(b, ("2026-12-27", 50), ("2026-12-28", 80))                    # HP: só total
+    r = custos.relatorio("2026-12-28", "2026-12-28", agrupar="impressora")
+    ric = linha(r, "Ricoh (10.0.0.1)")
+    assert (ric["paginas"], ric["impressao"], ric["copias"], ric["relatorios"]) == (60, 40, 15, 5)
+    hp = linha(r, "HP (10.0.0.2)")
+    assert (hp["paginas"], hp["impressao"], hp["copias"], hp["relatorios"], hp["com_detalhe"]) == (30, 0, 0, 0, 0)
+    r = custos.relatorio("2026-12-28", "2026-12-29")                       # ontem + hoje, todas as impressoras
+    assert r["total"]["paginas"] == 100 and r["total"]["impressao"] == 44 and r["total"]["copias"] == 21
+    assert r["total"]["relatorios"] == 5 and r["com_detalhe"] == 1
+
+
+def test_detalhe_comeca_na_primeira_leitura_do_dia_e_registrar_exige_o_par(banco):
+    a = imp("Ricoh", "10.0.0.1")
+    hoje = date(2026, 12, 29)
+    custos.registrar_contadores([{"id": a, "contador": 1000, "contador_impressao": 700, "contador_copias": 250}], hoje)
+    custos.registrar_contadores([{"id": a, "contador": 1010, "contador_impressao": 705, "contador_copias": 255}], hoje)
+    r = custos.relatorio("2026-12-29", "2026-12-29", agrupar="impressora")
+    assert (r["linhas"][0]["impressao"], r["linhas"][0]["copias"], r["linhas"][0]["paginas"]) == (5, 5, 10)
+    # leitura sem o par completo (só impressão) não grava detalhe
+    c = imp("Outra", "10.0.0.3")
+    custos.registrar_contadores([{"id": c, "contador": 5, "contador_impressao": 3, "contador_copias": None}], hoje)
+    assert database.listar_leituras_detalhe() and all(l[0] != c for l in database.listar_leituras_detalhe())
+
+
+def test_csv_traz_impressao_copias_e_relatorios(cli):
+    entrar_como(cli, "admin")
+    a = database.criar_impressora({"nome": "R", "ip": "10.0.0.1", "empresa": "Acme"})
+    database.salvar_contadores([(a, "2026-12-28", 1000, 700, 250), (a, "2026-12-29", 1060, 740, 265)])
+    texto = cli.get("/custos/relatorio.csv?de=2026-12-29&ate=2026-12-29&agrupar=empresa").get_data(as_text=True)
+    assert "Impressão;Cópias;Relatórios;Total de páginas" in texto and "Acme;1;40;15;5;60;1060" in texto

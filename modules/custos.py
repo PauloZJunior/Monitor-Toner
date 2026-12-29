@@ -10,7 +10,7 @@ import threading
 from datetime import date, datetime
 
 from database import (
-    listar_impressoras, listar_leituras, listar_precos, primeiro_dia_com_contador, salvar_contadores,
+    listar_impressoras, listar_leituras, listar_leituras_detalhe, listar_precos, primeiro_dia_com_contador, salvar_contadores,
 )
 
 logger = logging.getLogger("monitor_toner.custos")
@@ -35,14 +35,17 @@ def registrar_contadores(resultados, hoje=None):
             imp_id, valor = r.get("id"), r.get("contador")
             if not imp_id or r.get("tipo") == "etiqueta" or not isinstance(valor, int) or valor < 0:
                 continue
-            if _gravado.get(imp_id) != (dia, valor):
-                linhas.append((imp_id, dia, valor))
+            impr, cop = r.get("contador_impressao"), r.get("contador_copias")
+            if not (isinstance(impr, int) and isinstance(cop, int) and impr >= 0 and cop >= 0):
+                impr = cop = None               # só vale o par completo (Ricoh)
+            if _gravado.get(imp_id) != (dia, valor, impr, cop):
+                linhas.append((imp_id, dia, valor, impr, cop))
     if not linhas:
         return 0
     salvar_contadores(linhas)
     with _gravado_lock:
-        for imp_id, d, valor in linhas:
-            _gravado[imp_id] = (d, valor)
+        for imp_id, d, valor, impr, cop in linhas:
+            _gravado[imp_id] = (d, valor, impr, cop)
     return len(linhas)
 
 
@@ -71,6 +74,11 @@ def _indice_precos():
 def periodo_padrao(hoje=None):
     hoje = hoje or date.today()
     return hoje.replace(day=1).isoformat(), hoje.isoformat()
+
+
+def _delta(base, valor):
+    """Páginas entre duas leituras do contador. Se ele diminuiu (reset/troca de placa), conta desde zero."""
+    return valor - base if valor >= base else valor
 
 
 def _data(texto):
@@ -104,6 +112,17 @@ def relatorio(de=None, ate=None, empresa=None, departamento=None, modelo=None, a
         if imp_id in incluidas:
             por_imp.setdefault(imp_id, []).append((dia, primeiro, ultimo))
 
+    # impressão / cópias por impressora e dia (só quem informa: Ricoh). Mesma regra do total:
+    # base = última leitura do dia anterior com detalhe; no primeiro dia, a primeira leitura do dia.
+    detalhe: dict = {}          # imp_id → {dia: (paginas_impressao, paginas_copias)}
+    ant: dict = {}
+    for imp_id, dia, p_imp, u_imp, p_cop, u_cop in listar_leituras_detalhe(ate=ate):
+        if imp_id not in incluidas:
+            continue
+        b_imp, b_cop = ant.get(imp_id, (p_imp, p_cop))
+        detalhe.setdefault(imp_id, {})[dia] = (_delta(b_imp, u_imp), _delta(b_cop, u_cop))
+        ant[imp_id] = (u_imp, u_cop)
+
     precos = _indice_precos()
     padrao = precos.get("", [])
     grupos: dict = {}
@@ -118,7 +137,8 @@ def relatorio(de=None, ate=None, empresa=None, departamento=None, modelo=None, a
 
     for imp_id, imp in incluidas.items():
         g = grupos.setdefault(grupo_de(imp), {"impressoras": 0, "paginas": 0, "custo": 0.0, "sem_preco": False,
-                                              "contador": 0, "sem_leitura": 0})
+                                              "contador": 0, "sem_leitura": 0,
+                                              "impressao": 0, "copias": 0, "relatorios": 0, "com_detalhe": 0})
         g["impressoras"] += 1
         if imp_id not in por_imp:
             g["sem_leitura"] += 1
@@ -126,13 +146,20 @@ def relatorio(de=None, ate=None, empresa=None, departamento=None, modelo=None, a
     for imp_id, leituras in por_imp.items():
         imp = incluidas[imp_id]
         g = grupos[grupo_de(imp)]
-        g["contador"] += leituras[-1][2]                    # contador total na última leitura até o fim do período
+        g["contador"] += leituras[-1][2]
+        if imp_id in detalhe:
+            g["com_detalhe"] += 1                    # contador total na última leitura até o fim do período
         anterior = None
         for dia, primeiro, valor in leituras:
             # Na primeira leitura da impressora não há dia anterior: a base é a primeira leitura do próprio dia.
             base = primeiro if anterior is None else anterior
             if de <= dia <= ate:
-                delta = valor - base if valor >= base else valor
+                delta = _delta(base, valor)
+                if imp_id in detalhe and dia in detalhe[imp_id]:
+                    d_imp, d_cop = detalhe[imp_id][dia]
+                    g["impressao"] += d_imp
+                    g["copias"] += d_cop
+                    g["relatorios"] += max(0, delta - d_imp - d_cop)       # o que sobra: relatórios, fax etc.
                 if delta:
                     tem_contador.add(imp_id)
                     g["paginas"] += delta
@@ -146,7 +173,8 @@ def relatorio(de=None, ate=None, empresa=None, departamento=None, modelo=None, a
 
     linhas = [{"grupo": nome, "impressoras": g["impressoras"], "paginas": g["paginas"],
                "custo": round(g["custo"], 2), "sem_preco": g["sem_preco"],
-               "contador": g["contador"], "sem_leitura": g["sem_leitura"]}
+               "contador": g["contador"], "sem_leitura": g["sem_leitura"], "impressao": g["impressao"],
+               "copias": g["copias"], "relatorios": g["relatorios"], "com_detalhe": g["com_detalhe"]}
               for nome, g in grupos.items()]
     linhas.sort(key=lambda l: (-l["custo"], -l["paginas"], l["grupo"].lower()))
     total_custo = round(sum(l["custo"] for l in linhas), 2)
@@ -158,7 +186,10 @@ def relatorio(de=None, ate=None, empresa=None, departamento=None, modelo=None, a
         "de": de, "ate": ate, "agrupar": agrupar,
         "linhas": linhas,
         "total": {"impressoras": len(incluidas), "paginas": total_pag, "custo": total_custo,
-                  "contador": sum(l["contador"] for l in linhas)},
+                  "contador": sum(l["contador"] for l in linhas),
+                  "impressao": sum(l["impressao"] for l in linhas), "copias": sum(l["copias"] for l in linhas),
+                  "relatorios": sum(l["relatorios"] for l in linhas)},
+        "com_detalhe": sum(l["com_detalhe"] for l in linhas),
         "sem_preco": len(sem_preco_ids),
         "sem_leitura": sum(l["sem_leitura"] for l in linhas),
         "tem_preco_padrao": bool(padrao),
