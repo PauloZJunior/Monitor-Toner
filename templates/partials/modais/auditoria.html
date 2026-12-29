@@ -1,0 +1,33 @@
+<!-- ═══════════════════ MODAL DE AUDITORIA (só administrador) ═══════════════════ -->
+<div class="modal-backdrop hidden" id="auditoriaBackdrop">
+  <div class="modal modal-largo" role="dialog" aria-modal="true" aria-labelledby="auditoriaTitulo">
+    <div class="modal-header">
+      <span class="modal-title" id="auditoriaTitulo">Auditoria: quem fez o quê</span>
+      <button class="modal-close" id="btnFecharAuditoria" aria-label="Fechar">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="custos-filtros">
+        <label class="filtro-campo"><span>Usuário</span>
+          <span class="sel-wrap sel-wrap-full"><select class="sel sel-full" id="aUsuario"><option value="">Todos</option></select></span></label>
+        <label class="filtro-campo"><span>Ação</span>
+          <span class="sel-wrap sel-wrap-full"><select class="sel sel-full" id="aAcao"><option value="">Todas</option></select></span></label>
+        <label class="filtro-campo"><span>De</span><input class="form-input" type="date" id="aDe"></label>
+        <label class="filtro-campo"><span>Até</span><input class="form-input" type="date" id="aAte"></label>
+        <label class="filtro-campo filtro-largo"><span>Buscar</span><input class="form-input" id="aBusca" placeholder="Impressora, usuário, detalhe…" maxlength="100"></label>
+      </div>
+      <div class="custos-tabela-wrap">
+        <table class="custos-tabela auditoria-tabela">
+          <thead><tr><th>Quando</th><th>Usuário</th><th>Ação</th><th>Alvo</th><th>Detalhe</th></tr></thead>
+          <tbody id="aLinhas"></tbody>
+        </table>
+      </div>
+      <div class="empty-msg hidden" id="aVazio">Nada registrado com esses filtros.</div>
+      <div class="auditoria-paginas">
+        <button type="button" class="btn btn-ghost" id="btnAuditoriaAnterior">‹ Anterior</button>
+        <span id="aPagina">—</span>
+        <button type="button" class="btn btn-ghost" id="btnAuditoriaProxima">Próxima ›</button>
+      </div>
+      <p class="form-hint">Os registros são guardados por 1 ano. Senhas e a URL do webhook nunca entram no log.</p>
+    </div>
+  </div>
+</div>

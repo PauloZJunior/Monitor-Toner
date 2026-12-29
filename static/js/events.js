@@ -11,6 +11,8 @@
 
 import { carregarDados } from './api.js';
 import { confirmarSenha, fazerLogout, toggleSenha } from './auth.js';
+import { abrirAuditoria, auditoriaAberta, fecharAuditoria, filtrouAuditoria, irParaPagina } from './auditoria.js';
+import { abrirCustos, aplicarPeriodo, baixarCsvCustos, carregarRelatorio, custosAberto, removerPreco, salvarPreco, tentarFecharCustos } from './custos.js';
 import { adicionarItem, cancelarRenomear, excluirItem, iniciarRenomear, salvarRenomear } from './cadastros.js';
 import { abrirGerenciador, confirmarExclusao, editarImpressora, fecharConfirm, salvarImpressora, tentarCancelarForm, tentarFecharModal, tentarMudarTab } from './crud.js';
 import { filtrarDepartamento, filtrarEmpresa, filtrarModelo, filtrarStatus, filtrarTipo, limparFiltros, ordenarPor } from './filters.js';
@@ -177,9 +179,33 @@ document.addEventListener('DOMContentLoaded', function () {
      USUÁRIOS E TROCA DE SENHA
   ══════════════════════════════════════════ */
 
+  const el_ = id => document.getElementById(id);
   const on = (id, evento, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(evento, fn); };
   on('btnUsuarios', 'click', abrirUsuarios);
   on('btnFecharUsuarios', 'click', tentarFecharUsuarios);
+  // Custos
+  on('btnCustos', 'click', abrirCustos);
+  on('btnFecharCustos', 'click', tentarFecharCustos);
+  on('btnCustosCsv', 'click', baixarCsvCustos);
+  on('cPrecoForm', 'submit', function (e) { e.preventDefault(); salvarPreco(); });
+  on('cPeriodo', 'change', function () { aplicarPeriodo(); carregarRelatorio(); });
+  ['cDe', 'cAte'].forEach(id => on(id, 'change', function () { el_('cPeriodo').value = 'custom'; carregarRelatorio(); }));
+  ['cEmpresa', 'cDepartamento', 'cModelo', 'cAgrupar'].forEach(id => on(id, 'change', carregarRelatorio));
+  // Auditoria
+  on('btnAuditoria', 'click', abrirAuditoria);
+  on('btnFecharAuditoria', 'click', fecharAuditoria);
+  on('btnAuditoriaAnterior', 'click', () => irParaPagina(-1));
+  on('btnAuditoriaProxima', 'click', () => irParaPagina(1));
+  ['aUsuario', 'aAcao', 'aDe', 'aAte'].forEach(id => on(id, 'change', filtrouAuditoria));
+  let _timerBusca = null;
+  on('aBusca', 'input', function () { clearTimeout(_timerBusca); _timerBusca = setTimeout(filtrouAuditoria, 300); });
+  const fundoAuditoria = document.getElementById('auditoriaBackdrop');
+  if (fundoAuditoria) fundoAuditoria.addEventListener('click', function (e) { if (e.target === this) fecharAuditoria(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (auditoriaAberta()) fecharAuditoria();
+    else if (custosAberto()) tentarFecharCustos();
+  });
   on('btnMinhaSenha', 'click', () => abrirTrocaSenha(null));
   on('btnFecharSenha', 'click', fecharTrocaSenha);
   on('senhaForm', 'submit', function (e) { e.preventDefault(); salvarSenha(); });
@@ -252,6 +278,7 @@ document.addEventListener('click', function (e) {
     case 'cad-cancelar': cancelarRenomear(); break;
     case 'cad-salvar':   salvarRenomear(id); break;
     case 'cad-excluir':  excluirItem(id, el.dataset.nome || '', Number(el.dataset.uso) || 0); break;
+    case 'preco-remover': removerPreco(id); break;
     case 'usuario-senha':    abrirTrocaSenha({ id, nome: el.dataset.nome || '' }); break;
     case 'usuario-bloquear': alternarBloqueioUsuario(id, el.dataset.ativo === '1'); break;
     case 'usuario-excluir':  excluirUsuario(id, el); break;

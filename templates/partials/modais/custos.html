@@ -1,0 +1,77 @@
+<!-- ═══════════════════ MODAL DE CUSTOS (editor e administrador) ═══════════════════ -->
+<div class="modal-backdrop hidden" id="custosBackdrop">
+  <div class="modal modal-largo" role="dialog" aria-modal="true" aria-labelledby="custosTitulo">
+    <div class="modal-header">
+      <span class="modal-title" id="custosTitulo">Custos de impressão</span>
+      <button class="modal-close" id="btnFecharCustos" aria-label="Fechar">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="alert hidden" id="custosAlert" role="status"><span id="custosAlertMsg"></span></div>
+
+      <div class="custos-filtros">
+        <label class="filtro-campo"><span>Período</span>
+          <span class="sel-wrap sel-wrap-full"><select class="sel sel-full" id="cPeriodo">
+            <option value="mes">Este mês</option>
+            <option value="mes_passado">Mês passado</option>
+            <option value="30d">Últimos 30 dias</option>
+            <option value="ano">Este ano</option>
+            <option value="custom">Personalizado…</option>
+          </select></span></label>
+        <label class="filtro-campo"><span>De</span><input class="form-input" type="date" id="cDe"></label>
+        <label class="filtro-campo"><span>Até</span><input class="form-input" type="date" id="cAte"></label>
+        <label class="filtro-campo"><span>Empresa</span>
+          <span class="sel-wrap sel-wrap-full"><select class="sel sel-full" id="cEmpresa"><option value="">Todas</option></select></span></label>
+        <label class="filtro-campo"><span>Departamento</span>
+          <span class="sel-wrap sel-wrap-full"><select class="sel sel-full" id="cDepartamento"><option value="">Todos</option></select></span></label>
+        <label class="filtro-campo"><span>Modelo</span>
+          <span class="sel-wrap sel-wrap-full"><select class="sel sel-full" id="cModelo"><option value="">Todos</option></select></span></label>
+        <label class="filtro-campo"><span>Agrupar por</span>
+          <span class="sel-wrap sel-wrap-full"><select class="sel sel-full" id="cAgrupar">
+            <option value="empresa">Empresa</option>
+            <option value="departamento">Departamento</option>
+            <option value="modelo">Modelo</option>
+            <option value="impressora">Impressora</option>
+          </select></span></label>
+        <div class="filtro-campo filtro-acao">
+          <button type="button" class="btn btn-ghost" id="btnCustosCsv">⬇ Exportar CSV</button>
+        </div>
+      </div>
+
+      <div class="custos-resumo">
+        <div class="custos-card"><div class="custos-card-val" id="cTotalCusto">—</div><div class="custos-card-lbl">Custo no período</div></div>
+        <div class="custos-card"><div class="custos-card-val" id="cTotalPaginas">—</div><div class="custos-card-lbl">Páginas impressas</div></div>
+        <div class="custos-card"><div class="custos-card-val" id="cTotalImpressoras">—</div><div class="custos-card-lbl">Impressoras</div></div>
+      </div>
+
+      <div class="custos-aviso hidden" id="cAviso" role="note"></div>
+
+      <div class="custos-tabela-wrap">
+        <table class="custos-tabela">
+          <thead><tr>
+            <th id="cColuna">Empresa</th><th class="num">Impressoras</th><th class="num">Páginas</th>
+            <th class="num">Custo</th><th class="barra-col">% do custo</th>
+          </tr></thead>
+          <tbody id="cLinhas"></tbody>
+          <tfoot id="cRodape"></tfoot>
+        </table>
+      </div>
+      <p class="form-hint" id="cNota"></p>
+
+      <section class="custos-precos">
+        <div class="usuario-novo-titulo">💲 Preço por página</div>
+        <p class="form-hint">Cada preço vale a partir da data de início. Quando o valor mudar, cadastre o novo com a data da mudança: os períodos anteriores continuam com o preço antigo. Um modelo sem preço próprio usa o preço padrão.</p>
+        <div id="cPrecosLista" class="printer-list"></div>
+
+        <form id="cPrecoForm" class="custos-preco-form" data-requer="admin" autocomplete="off">
+          <label class="filtro-campo"><span>Vale para</span>
+            <span class="sel-wrap sel-wrap-full"><select class="sel sel-full" id="pModelo"><option value="">Padrão (todos os modelos)</option></select></span></label>
+          <label class="filtro-campo"><span>Valor por página (R$)</span>
+            <input class="form-input" id="pValor" inputmode="decimal" placeholder="Ex: 0,045"></label>
+          <label class="filtro-campo"><span>A partir de</span>
+            <input class="form-input" type="date" id="pDesde"></label>
+          <div class="filtro-campo filtro-acao"><button type="submit" class="btn btn-primary">Salvar preço</button></div>
+        </form>
+      </section>
+    </div>
+  </div>
+</div>

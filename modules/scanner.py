@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 
 from config import (OID_SYS_NAME, OID_SYS_DESCR, OID_SERIAL, OID_MAC, OID_MAC_ALT,
-                    OID_HR_DEVICE_DESCR, OID_PRT_NAME, OID_RICOH_SERIAL, SNMP_MAX_WORKERS)
+                    OID_HR_DEVICE_DESCR, OID_PRT_NAME, OID_RICOH_SERIAL, SNMP_MAX_WORKERS, OID_CONTADOR)
 # Estes nomes continuam acessíveis como modules.scanner.<nome> (testes e outros módulos usam).
 from modules.descoberta import (            # noqa: F401
     _formatar_mac, _texto, _limpar_modelo, escolher_modelo, _respondeu,
@@ -156,6 +156,7 @@ def _novo_resultado(impressora):
         "mac":       impressora.get("mac") or None,
         "status":    "offline",
         "percentual": None,
+        "contador": None,
         "nivel": None, "nivel_max": None,
         "tintas": None,
         "cor_status": "offline",
@@ -197,7 +198,7 @@ def consultar_impressora(impressora):
             estava_offline = imp_id in _offline_ids
 
         # sysName + serial + MAC num único pacote (serial/MAC só se ainda não cadastrados)
-        oids = [OID_SYS_NAME, OID_SYS_DESCR]       # sysDescr existe em todo agente SNMP: prova que respondeu
+        oids = [OID_SYS_NAME, OID_SYS_DESCR, OID_CONTADOR]       # sysDescr existe em todo agente SNMP: prova que respondeu
         falta = {c: not resultado[c] for c in ("modelo", "serial", "mac")}
         if falta["serial"]: oids.append(OID_SERIAL)
         if falta["mac"]:    oids += [OID_MAC] + OID_MAC_ALT
@@ -217,6 +218,11 @@ def consultar_impressora(impressora):
 
         _marcar(imp_id, False)
         resultado["status"] = "online"
+        try:
+            c = int(v.get(OID_CONTADOR))
+            resultado["contador"] = c if c >= 0 else None
+        except (TypeError, ValueError):
+            pass
 
         _aplicar_descobertas(resultado, v, falta)
         _serial_ricoh(resultado, community, falta)

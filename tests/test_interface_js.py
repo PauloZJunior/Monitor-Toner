@@ -259,3 +259,46 @@ def test_cartoes_do_resumo_filtram_online_atencao_e_offline():
         return [cont('todos'), cont('online'), cont('atencao'), cont('offline'), c.els.selStatus.value]
     }""" % DADOS)
     assert r[:4] == [5, 4, 2, 1] and r[4] == "offline"
+
+
+def test_custos_periodos_valor_e_tabela():
+    r = rodar("""(run,c)=>{
+        const h = new Date(2026, 11, 29);
+        const out = {
+          mes: periodoPorNome('mes', h), passado: periodoPorNome('mes_passado', h),
+          trinta: periodoPorNome('30d', h), ano: periodoPorNome('ano', h),
+          virada: periodoPorNome('mes_passado', new Date(2027, 0, 5)),
+          br: dataBR('2026-12-01'),
+          valores: ['0,045', '0.05', ' 2 ', 'abc', '', '1,23456', '-1'].map(lerValor),
+        };
+        c.els.cColuna = c.novo('cColuna');
+        desenharRelatorio({agrupar:'departamento', de:'2026-12-01', ate:'2026-12-31', dados_desde:'2026-12-01',
+          total:{impressoras:3, paginas:1500, custo:75}, sem_preco:0, tem_preco_padrao:true,
+          linhas:[{grupo:'<b>TI</b>', impressoras:2, paginas:1000, custo:50, pct_custo:66.7, sem_preco:false},
+                  {grupo:'RH', impressoras:1, paginas:500, custo:25, pct_custo:33.3, sem_preco:true}]});
+        out.tabela = c.els.cLinhas.innerHTML; out.col = c.els.cColuna.textContent;
+        out.aviso = c.els.cAviso.classList.contains('hidden');
+        return out;
+    }""")
+    assert r["mes"] == ["2026-12-01", "2026-12-29"] and r["passado"] == ["2026-11-01", "2026-11-30"]
+    assert r["trinta"] == ["2026-11-30", "2026-12-29"] and r["ano"] == ["2026-01-01", "2026-12-29"]
+    assert r["virada"] == ["2026-12-01", "2026-12-31"] and r["br"] == "01/12/2026"
+    assert r["valores"] == [0.045, 0.05, 2, None, None, None, None]
+    assert "&lt;b&gt;TI" in r["tabela"] and "<b>TI" not in r["tabela"] and "sem preço" in r["tabela"]
+    assert r["col"] == "Departamento" and r["aviso"] is True
+
+
+def test_auditoria_rotulos_data_e_escape():
+    r = rodar("""(run,c)=>{
+        for (const id of ['aUsuario','aAcao','aVazio','aPagina','btnAuditoriaAnterior','btnAuditoriaProxima','aLinhas']) c.els[id] = c.novo(id);
+        desenharAuditoria({itens:[{quando:'2026-12-29 07:43:10', usuario:'ana', acao:'preco_definido', alvo:'<i>x</i>', detalhe:'R$ 0.05', ip:'10.0.0.5'},
+                                  {quando:'2026-12-29 07:00:00', usuario:'', acao:'coisa_nova', alvo:'', detalhe:'', ip:''}],
+                           total:120, pagina:2, paginas:3, usuarios:['ana'], acoes:['preco_definido']});
+        return [c.els.aLinhas.innerHTML, c.els.aPagina.textContent, c.els.btnAuditoriaAnterior.disabled,
+                c.els.btnAuditoriaProxima.disabled, c.els.aAcao.innerHTML, quandoBR('lixo')];
+    }""")
+    html, pagina, ant, prox, acoes, lixo = r
+    assert "29/12/2026 07:43" in html and "Preço por página definido" in html and "&lt;i&gt;x" in html and "<i>x" not in html
+    assert "coisa_nova" in html and "—" in html
+    assert pagina == "Página 2 de 3 · 120 registros" and ant is False and prox is False
+    assert "Preço por página definido" in acoes and lixo == "lixo"

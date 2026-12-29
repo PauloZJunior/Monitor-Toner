@@ -50,5 +50,7 @@ from .schema import init_db                  # noqa: E402,F401
 from .cadastros import *                     # noqa: E402,F401,F403
 from .impressoras import *                   # noqa: E402,F401,F403
 from .usuarios import *                      # noqa: E402,F401,F403
+from .custos import *                        # noqa: E402,F401,F403
+from .auditoria import *                     # noqa: E402,F401,F403
 from .historico import *                     # noqa: E402,F401,F403
 from .notificacao import *                   # noqa: E402,F401,F403

@@ -1,6 +1,8 @@
 """database/schema.py — criação das tabelas e migrações silenciosas."""
 from database import get_conn
 from database.cadastros import criar_tabelas, normalizar_existentes
+from database.custos import criar_tabelas_custos
+from database.auditoria import criar_tabela_auditoria
 
 
 def init_db():
@@ -82,6 +84,8 @@ def init_db():
             )
         """)
         criar_tabelas(conn)            # listas de empresas, departamentos e modelos
+        criar_tabelas_custos(conn)     # contador de páginas por dia e preço por página
+        criar_tabela_auditoria(conn)   # quem fez o quê
         conn.commit()
 
         # Migrações silenciosas para bancos já existentes
