@@ -276,7 +276,7 @@ def test_ricoh_le_impressao_e_copias_e_grava_no_contador(amb, monkeypatch):
     assert r["HP"]["contador"] == 1000 and r["HP"]["contador_impressao"] is None       # sem os OIDs, não inventa a separação
     rel = custos.relatorio(agrupar="impressora")
     ric = next(l for l in rel["linhas"] if l["grupo"].startswith("Ricoh"))
-    assert ric["contador"] == 439018 and rel["com_detalhe"] == 1
+    assert ric["contador"] == 439018 and rel["com_detalhe"] == 0     # detalhe só conta a partir do 2º dia
     det = database.listar_leituras_detalhe()
     assert len(det) == 1 and (det[0][3], det[0][5]) == (424319, 14583)
 

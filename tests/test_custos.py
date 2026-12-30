@@ -229,13 +229,20 @@ def test_impressao_copias_e_relatorios_por_dia_e_periodo(banco):
     assert r["total"]["relatorios"] == 5 and r["com_detalhe"] == 1
 
 
-def test_detalhe_comeca_na_primeira_leitura_do_dia_e_registrar_exige_o_par(banco):
+def test_detalhe_so_vale_com_o_dia_anterior_e_registrar_exige_o_par(banco):
     a = imp("Ricoh", "10.0.0.1")
     hoje = date(2026, 12, 29)
     custos.registrar_contadores([{"id": a, "contador": 1000, "contador_impressao": 700, "contador_copias": 250}], hoje)
     custos.registrar_contadores([{"id": a, "contador": 1010, "contador_impressao": 705, "contador_copias": 255}], hoje)
+    # no dia em que o detalhe começou ele cobre só parte do dia: entra só no Total, sem inventar "Relatórios"
     r = custos.relatorio("2026-12-29", "2026-12-29", agrupar="impressora")
-    assert (r["linhas"][0]["impressao"], r["linhas"][0]["copias"], r["linhas"][0]["paginas"]) == (5, 5, 10)
+    assert (r["linhas"][0]["impressao"], r["linhas"][0]["copias"], r["linhas"][0]["relatorios"]) == (0, 0, 0)
+    assert r["linhas"][0]["paginas"] == 10 and r["com_detalhe"] == 0
+    # no dia seguinte o detalhe cobre o dia inteiro
+    custos.registrar_contadores([{"id": a, "contador": 1040, "contador_impressao": 720, "contador_copias": 262}], date(2026, 12, 30))
+    r = custos.relatorio("2026-12-30", "2026-12-30", agrupar="impressora")
+    assert (r["linhas"][0]["impressao"], r["linhas"][0]["copias"], r["linhas"][0]["relatorios"]) == (15, 7, 8)
+    assert r["linhas"][0]["paginas"] == 30 and r["com_detalhe"] == 1
     # leitura sem o par completo (só impressão) não grava detalhe
     c = imp("Outra", "10.0.0.3")
     custos.registrar_contadores([{"id": c, "contador": 5, "contador_impressao": 3, "contador_copias": None}], hoje)
