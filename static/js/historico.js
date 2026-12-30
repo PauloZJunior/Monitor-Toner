@@ -64,6 +64,7 @@ export async function carregarHistorico() {
           backgroundColor: 'rgba(0,128,255,.1)',
           borderWidth: 2,
           pointRadius: leituras.length > 50 ? 0 : 3,
+          pointHoverRadius: 5,
           fill: true,
           tension: 0.3,
         }]
@@ -71,6 +72,8 @@ export async function carregarHistorico() {
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        // a dica aparece para o ponto mais próximo na horizontal, sem precisar passar o mouse exatamente em cima da linha
+        interaction: {mode:'index', axis:'x', intersect:false},
         scales: {
           y: { min:0, max:100, grid:{color:gridCol}, ticks:{color:textCol, callback:v=>v+'%'} },
           x: { grid:{color:gridCol}, ticks:{color:textCol, maxTicksLimit:8, maxRotation:30} }
