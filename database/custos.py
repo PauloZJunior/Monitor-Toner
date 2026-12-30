@@ -38,6 +38,14 @@ def criar_tabelas_custos(conn):
     for coluna in ("primeiro", "impressao", "copias", "primeiro_impressao", "primeiro_copias"):
         if coluna not in colunas:          # bancos criados antes: a coluna nova começa vazia
             conn.execute(f"ALTER TABLE contador_paginas ADD COLUMN {coluna} INTEGER")
+    if "detalhe_v2" not in colunas:
+        # Antes só se somava parte das colunas dos contadores Samsung/HP e das demais marcas. Os valores
+        # gravados desde então não servem de base: apaga o detalhe (o Total não muda) e recomeça na próxima leitura.
+        conn.execute("ALTER TABLE contador_paginas ADD COLUMN detalhe_v2 INTEGER")
+        conn.execute("""UPDATE contador_paginas SET impressao=NULL, copias=NULL, primeiro_impressao=NULL, primeiro_copias=NULL
+                        WHERE impressora_id IN (SELECT id FROM impressoras
+                                                WHERE lower(COALESCE(modelo,'')) NOT LIKE '%ricoh%'
+                                                  AND lower(COALESCE(modelo,'')) NOT LIKE '%brother%')""")
     conn.execute("""
         CREATE TABLE IF NOT EXISTS precos_pagina (
             id     INTEGER PRIMARY KEY AUTOINCREMENT,
