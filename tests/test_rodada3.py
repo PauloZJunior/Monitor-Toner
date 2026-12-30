@@ -4,6 +4,7 @@ import os
 import re
 import sqlite3
 import time
+from pathlib import Path
 
 import pytest
 
@@ -213,3 +214,8 @@ def test_csp_nao_permite_script_inline():
     csp = r.headers["Content-Security-Policy"]
     script = [d for d in csp.split(";") if d.strip().startswith("script-src")][0]
     assert "'unsafe-inline'" not in script and "'self'" in script
+
+
+def test_grafico_do_toner_mostra_a_dica_em_qualquer_ponto_da_area():
+    js = (Path(__file__).resolve().parent.parent / "static" / "js" / "historico.js").read_text(encoding="utf-8")
+    assert "intersect:false" in js.replace(" ", "") and "mode:'index'" in js.replace(" ", "")
