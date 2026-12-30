@@ -26,9 +26,10 @@ RAMOS = [
     ("HP (scanner/cópia)",   "1.3.6.1.4.1.11.2.3.9.4.2.1.2"),
     ("Samsung",              "1.3.6.1.4.1.236.11.5.11"),
     ("Samsung/HP (SyncThru)", "1.3.6.1.4.1.236.11.5.1"),
-    ("Konica/Epson/outros",  "1.3.6.1.4.1.1347.43"),
+    ("Konica/outros",        "1.3.6.1.4.1.1347.43"),
+    ("Epson",                "1.3.6.1.4.1.1248"),
 ]
-LIMITE_POR_RAMO = 600
+LIMITE_POR_RAMO = 4000      # a Samsung tem mais de 600 valores; o corte antigo escondia contadores
 
 
 def _build_next(community, oid, versao, rid):
