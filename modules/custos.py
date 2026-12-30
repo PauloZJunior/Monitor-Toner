@@ -112,16 +112,19 @@ def relatorio(de=None, ate=None, empresa=None, departamento=None, modelo=None, a
         if imp_id in incluidas:
             por_imp.setdefault(imp_id, []).append((dia, primeiro, ultimo))
 
-    # impressão / cópias por impressora e dia (só quem informa: Ricoh). Mesma regra do total:
-    # base = última leitura do dia anterior com detalhe; no primeiro dia, a primeira leitura do dia.
-    detalhe: dict = {}          # imp_id → {dia: (paginas_impressao, paginas_copias)}
+    # impressão / cópias por impressora e dia (só quem informa: Ricoh, Brother, Samsung/HP). O detalhe só vale num dia
+    # se o dia anterior também tem detalhe: assim ele cobre o mesmo intervalo do total (da última leitura de ontem
+    # até a última de hoje). No dia em que o detalhe começou (ex.: o dia da atualização) ele cobriria só parte do
+    # dia e o resto cairia errado em "Relatórios"; esse dia entra só no Total.
+    detalhe: dict = {}          # imp_id → {dia: (paginas_impressao, paginas_copias, dia_anterior_com_detalhe)}
     ant: dict = {}
     for imp_id, dia, p_imp, u_imp, p_cop, u_cop in listar_leituras_detalhe(ate=ate):
         if imp_id not in incluidas:
             continue
-        b_imp, b_cop = ant.get(imp_id, (p_imp, p_cop))
-        detalhe.setdefault(imp_id, {})[dia] = (_delta(b_imp, u_imp), _delta(b_cop, u_cop))
-        ant[imp_id] = (u_imp, u_cop)
+        if imp_id in ant:
+            d_ant, b_imp, b_cop = ant[imp_id]
+            detalhe.setdefault(imp_id, {})[dia] = (_delta(b_imp, u_imp), _delta(b_cop, u_cop), d_ant)
+        ant[imp_id] = (dia, u_imp, u_cop)
 
     precos = _indice_precos()
     padrao = precos.get("", [])
@@ -147,16 +150,19 @@ def relatorio(de=None, ate=None, empresa=None, departamento=None, modelo=None, a
         imp = incluidas[imp_id]
         g = grupos[grupo_de(imp)]
         g["contador"] += leituras[-1][2]
-        if imp_id in detalhe:
-            g["com_detalhe"] += 1                    # contador total na última leitura até o fim do período
+        com_detalhe = False
         anterior = None
+        dia_anterior = None
         for dia, primeiro, valor in leituras:
             # Na primeira leitura da impressora não há dia anterior: a base é a primeira leitura do próprio dia.
             base = primeiro if anterior is None else anterior
             if de <= dia <= ate:
                 delta = _delta(base, valor)
-                if imp_id in detalhe and dia in detalhe[imp_id]:
-                    d_imp, d_cop = detalhe[imp_id][dia]
+                if dia in detalhe.get(imp_id, {}) and detalhe[imp_id][dia][2] == dia_anterior:
+                    d_imp, d_cop, _ = detalhe[imp_id][dia]
+                    if not com_detalhe:
+                        com_detalhe = True
+                        g["com_detalhe"] += 1
                     g["impressao"] += d_imp
                     g["copias"] += d_cop
                     g["relatorios"] += max(0, delta - d_imp - d_cop)       # o que sobra: relatórios, fax etc.
@@ -170,6 +176,7 @@ def relatorio(de=None, ate=None, empresa=None, departamento=None, modelo=None, a
                     else:
                         g["custo"] += delta * preco
             anterior = valor
+            dia_anterior = dia
 
     linhas = [{"grupo": nome, "impressoras": g["impressoras"], "paginas": g["paginas"],
                "custo": round(g["custo"], 2), "sem_preco": g["sem_preco"],
