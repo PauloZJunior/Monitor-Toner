@@ -255,3 +255,18 @@ def test_csv_traz_impressao_copias_e_relatorios(cli):
     database.salvar_contadores([(a, "2026-12-28", 1000, 700, 250), (a, "2026-12-29", 1060, 740, 265)])
     texto = cli.get("/custos/relatorio.csv?de=2026-12-29&ate=2026-12-29&agrupar=empresa").get_data(as_text=True)
     assert "Impressão;Cópias;Relatórios;Total de páginas" in texto and "Acme;1;40;15;5;60;1060" in texto
+
+
+def test_migracao_apaga_detalhe_antigo_exceto_ricoh_e_brother(tmp_path, monkeypatch):
+    import sqlite3
+    monkeypatch.setattr(database, "DB_PATH", str(tmp_path / "t.db"))
+    database.init_db()
+    a = imp("Sam", "10.0.0.1", modelo="Samsung M4070FR")
+    b = imp("Ric", "10.0.0.2", modelo="Ricoh SP 3710SF")
+    database.salvar_contadores([(a, "2026-12-29", 1000, 700, 250), (b, "2026-12-29", 2000, 1500, 400)])
+    with sqlite3.connect(str(tmp_path / "t.db")) as c:                 # simula banco anterior à correção
+        c.execute("ALTER TABLE contador_paginas DROP COLUMN detalhe_v2")
+    database.init_db()
+    det = {l[0]: l for l in database.listar_leituras_detalhe()}
+    assert a not in det and b in det
+    assert [l[2] for l in database.listar_leituras() if l[0] == a] == [1000]            # o total não muda

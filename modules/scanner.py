@@ -127,28 +127,21 @@ def _modelo_do_snmp(v):
 
 def _contadores_detalhe(resultado, community, fabricante):
     """Impressão e cópias separadas (Ricoh, Brother e Samsung/HP têm OIDs próprios). Cada função soma seus OIDs
-    (simples + duplex); a função só vale se o OID principal respondeu. Relatórios/fax o painel calcula pelo total."""
+    (simples + duplex...); a função só vale se todos eles responderam. Relatórios/fax o painel calcula pelo total."""
     chave = fabricante if fabricante in CONTADORES_DETALHE else "samsung"     # "padrao" = Samsung/HP
     tabela = CONTADORES_DETALHE[chave]
-    oids = [o for lista in tabela.values() for o in lista]
+    oids = tabela["impressao"] + tabela["copias"]
     v = snmp_get_many(resultado["ip"], community, oids, timeout=TIMEOUT_PROBE, retries=0)
     for campo, destino in (("impressao", "contador_impressao"), ("copias", "contador_copias")):
-        lista = tabela[campo]
         try:
-            principal = int(v.get(lista[0]))
+            valores = [int(v.get(o)) for o in tabela[campo]]
         except (TypeError, ValueError):
+            continue                       # faltou algum OID da soma (pacote perdido): melhor sem dado que uma soma parcial
+        if any(n < 0 for n in valores):
             continue
-        if principal < 0:
-            continue
-        soma = principal
-        for o in lista[1:]:
-            try:
-                n = int(v.get(o))
-                if n > 0:
-                    soma += n
-            except (TypeError, ValueError):
-                pass
-        resultado[destino] = soma
+        resultado[destino] = sum(valores)
+    if tabela.get("descontar_copias") and resultado.get("contador_impressao") is not None:
+        resultado["contador_impressao"] = max(0, resultado["contador_impressao"] - (resultado.get("contador_copias") or 0))
 
 
 def _testar_tcp(ip, portas=PORTAS_ETIQUETA, timeout=1.0):
@@ -260,7 +253,7 @@ def consultar_impressora(impressora):
         _serial_ricoh(resultado, community, falta, modelo)
 
         fabricante = detectar_fabricante(modelo)
-        if fabricante in ("ricoh", "brother", "padrao") and resultado.get("contador") is not None:
+        if fabricante in ("ricoh", "brother", "epson", "padrao") and resultado.get("contador") is not None:
             try:
                 _contadores_detalhe(resultado, community, fabricante)
             except Exception as e:                 # contador separado é um extra: nunca derruba a leitura do toner

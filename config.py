@@ -48,8 +48,14 @@ CONTADORES_DETALHE = {
                 "copias":    ["1.3.6.1.4.1.367.3.2.1.2.19.4.0"]},
     "brother": {"impressao": [_BROTHER + "1"],
                 "copias":    [_BROTHER + "2"]},
-    "samsung": {"impressao": [_SAMSUNG + "3", _SAMSUNG + "7"],      # simples + duplex
-                "copias":    [_SAMSUNG + "11", _SAMSUNG + "15"]},
+    # Samsung/HP M4070FR e M432: cada função tem pares de colunas (simples A, simples B, duplex A, duplex B...) e a
+    # página soma os dois de cada linha: Mono Simples = 3+4, Duplex = 7+8; cópias 11+12 e 15+16; relatório 27+28 e 31+32.
+    "samsung": {"impressao": [_SAMSUNG + n for n in ("3", "4", "7", "8")],
+                "copias":    [_SAMSUNG + n for n in ("11", "12", "15", "16")]},
+    # Epson L6490: o total de páginas inclui as cópias, então impressão = total (P&B + cor) menos as cópias.
+    "epson":   {"impressao": ["1.3.6.1.4.1.1248.1.2.2.27.1.1.3.1.1", "1.3.6.1.4.1.1248.1.2.2.27.1.1.4.1.1"],
+                "copias":    ["1.3.6.1.4.1.1248.1.4.2.18.1.1.2.3.52", "1.3.6.1.4.1.1248.1.4.2.18.1.1.2.3.57"],
+                "descontar_copias": True},
 }
 OID_CONTADOR        = "1.3.6.1.2.1.43.10.2.1.4.1.1"     # prtMarkerLifeCount: páginas impressas na vida da impressora
 OID_PRT_NAME        = "1.3.6.1.2.1.43.5.1.1.16.1"     # Printer MIB: prtGeneralPrinterName
