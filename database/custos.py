@@ -46,6 +46,15 @@ def criar_tabelas_custos(conn):
                         WHERE impressora_id IN (SELECT id FROM impressoras
                                                 WHERE lower(COALESCE(modelo,'')) NOT LIKE '%ricoh%'
                                                   AND lower(COALESCE(modelo,'')) NOT LIKE '%brother%')""")
+    if "detalhe_v3" not in colunas:
+        # A tabela Samsung só atualizava ao abrir a página web da impressora (M4070FR): o detalhe gravado dessas
+        # impressoras não é confiável. Apaga (o Total não muda); só a HP M432, Ricoh, Brother e Epson voltam a gravar.
+        conn.execute("ALTER TABLE contador_paginas ADD COLUMN detalhe_v3 INTEGER")
+        conn.execute("""UPDATE contador_paginas SET impressao=NULL, copias=NULL, primeiro_impressao=NULL, primeiro_copias=NULL
+                        WHERE impressora_id IN (SELECT id FROM impressoras
+                                                WHERE lower(COALESCE(modelo,'')) NOT LIKE '%ricoh%'
+                                                  AND lower(COALESCE(modelo,'')) NOT LIKE '%brother%'
+                                                  AND lower(COALESCE(modelo,'')) NOT LIKE '%epson%')""")
     conn.execute("""
         CREATE TABLE IF NOT EXISTS precos_pagina (
             id     INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -281,7 +281,7 @@ def test_ricoh_le_impressao_e_copias_e_grava_no_contador(amb, monkeypatch):
     assert len(det) == 1 and (det[0][3], det[0][5]) == (424319, 14583)
 
 
-def test_samsung_hp_somam_as_colunas_brother_e_epson(amb):
+def test_hp_m432_soma_colunas_samsung_m4070fr_nao_separa_brother_e_epson(amb):
     S = "1.3.6.1.4.1.236.11.5.11.53.11.2.1.7.1."
     B = "1.3.6.1.4.1.2435.2.3.9.4.2.1.5.5.52.21.1.3."
     E = "1.3.6.1.4.1.1248.1."
@@ -296,12 +296,16 @@ def test_samsung_hp_somam_as_colunas_brother_e_epson(amb):
          E + "4.2.18.1.1.2.3.52": 33, E + "4.2.18.1.1.2.3.57": 27, **base}, "127.0.0.3")
     # pacote perdido: falta uma das colunas da soma -> não grava soma parcial
     amb({SYS: "P", CONT: 5000, S + "3": 100, S + "4": 0, S + "7": 10, S + "11": 5, S + "12": 0, S + "15": 0, **base}, "127.0.0.4")
+    amb({SYS: "H", CONT: 9253, S + "3": 7445, S + "4": 0, S + "7": 130, S + "8": 0, S + "11": 1669, S + "12": 0,
+         S + "15": 0, S + "16": 0, **base}, "127.0.0.5")
     database.criar_impressora({"nome": "Sam", "ip": "127.0.0.1", "modelo": "Samsung M4070FR"})
+    database.criar_impressora({"nome": "Hp", "ip": "127.0.0.5", "modelo": "HP LaserJet MFP M432fdn"})
     database.criar_impressora({"nome": "Bro", "ip": "127.0.0.2", "modelo": "Brother DCP-7065DN"})
     database.criar_impressora({"nome": "Eps", "ip": "127.0.0.3", "modelo": "Epson L6490 Series"})
     database.criar_impressora({"nome": "Par", "ip": "127.0.0.4", "modelo": "Samsung X"})
     r = varrer()
-    assert (r["Sam"]["contador_impressao"], r["Sam"]["contador_copias"]) == (424693, 14585)
+    assert r["Sam"]["contador"] == 439394 and r["Sam"]["contador_impressao"] is None     # tabela da M4070FR não é ao vivo
+    assert (r["Hp"]["contador_impressao"], r["Hp"]["contador_copias"]) == (7575, 1669)
     assert (r["Bro"]["contador_impressao"], r["Bro"]["contador_copias"]) == (95960, 9187)
     assert (r["Eps"]["contador_impressao"], r["Eps"]["contador_copias"]) == (27919, 60)
     assert r["Par"]["contador_impressao"] is None and r["Par"]["contador_copias"] is None

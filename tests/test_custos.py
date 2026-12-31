@@ -266,6 +266,7 @@ def test_migracao_apaga_detalhe_antigo_exceto_ricoh_e_brother(tmp_path, monkeypa
     database.salvar_contadores([(a, "2026-12-29", 1000, 700, 250), (b, "2026-12-29", 2000, 1500, 400)])
     with sqlite3.connect(str(tmp_path / "t.db")) as c:                 # simula banco anterior à correção
         c.execute("ALTER TABLE contador_paginas DROP COLUMN detalhe_v2")
+        c.execute("ALTER TABLE contador_paginas DROP COLUMN detalhe_v3")
     database.init_db()
     det = {l[0]: l for l in database.listar_leituras_detalhe()}
     assert a not in det and b in det
