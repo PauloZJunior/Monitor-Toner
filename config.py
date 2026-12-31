@@ -41,17 +41,12 @@ OID_MAC_ALT     = ["1.3.6.1.2.1.2.2.1.6.2", "1.3.6.1.2.1.2.2.1.6.3"]   # outras 
 OID_HR_DEVICE_DESCR = "1.3.6.1.2.1.25.3.2.1.3.1"      # HOST-RESOURCES: "EPSON L3250 Series"
 # Contadores separados por função (confirmados com diagnostico_contadores.py em impressoras reais).
 # Cada função soma os OIDs listados (ex.: simples + duplex). Relatórios/fax o painel calcula pelo que sobra do total.
-_SAMSUNG = "1.3.6.1.4.1.236.11.5.11.53.11.2.1.7.1."    # tabela de uso do Samsung/HP M4070FR, M432 (índice = coluna)
 _BROTHER = "1.3.6.1.4.1.2435.2.3.9.4.2.1.5.5.52.21.1.3."
 CONTADORES_DETALHE = {
     "ricoh":   {"impressao": ["1.3.6.1.4.1.367.3.2.1.2.19.2.0"],
                 "copias":    ["1.3.6.1.4.1.367.3.2.1.2.19.4.0"]},
     "brother": {"impressao": [_BROTHER + "1"],
                 "copias":    [_BROTHER + "2"]},
-    # Samsung/HP M4070FR e M432: cada função tem pares de colunas (simples A, simples B, duplex A, duplex B...) e a
-    # página soma os dois de cada linha: Mono Simples = 3+4, Duplex = 7+8; cópias 11+12 e 15+16; relatório 27+28 e 31+32.
-    "samsung": {"impressao": [_SAMSUNG + n for n in ("3", "4", "7", "8")],
-                "copias":    [_SAMSUNG + n for n in ("11", "12", "15", "16")]},
     # Epson L6490: o total de páginas inclui as cópias, então impressão = total (P&B + cor) menos as cópias.
     "epson":   {"impressao": ["1.3.6.1.4.1.1248.1.2.2.27.1.1.3.1.1", "1.3.6.1.4.1.1248.1.2.2.27.1.1.4.1.1"],
                 "copias":    ["1.3.6.1.4.1.1248.1.4.2.18.1.1.2.3.52", "1.3.6.1.4.1.1248.1.4.2.18.1.1.2.3.57"],
@@ -128,3 +123,13 @@ SECRET_KEY = _get_or_create_secret_key()
 # Tempo de expiração da sessão (minutos). Telas de TV ficam logadas por esse tempo: aumente
 # (ex.: SESSION_LIFETIME_MINUTES=1440) se a TV precisa ficar o dia todo sem pedir login.
 SESSION_LIFETIME_MINUTES = max(5, int(os.environ.get("SESSION_LIFETIME_MINUTES", "120")))
+
+# Por trecho do nome do modelo (quando o fabricante cai no "padrão"). A HP LaserJet MFP M432 (firmware Samsung) tem a tabela
+# 236.11.5.11.53.11.2.1.7.1.* ao vivo (testado: +3 impressas e +2 cópias apareceram na hora). A página soma pares de colunas
+# (simples A + B, duplex A + B): impressão = 3+4+7+8, cópias = 11+12+15+16.
+# A Samsung M4070FR NÃO entra: nela essa tabela só atualiza quando a página web da impressora é aberta.
+_TABELA_USO = "1.3.6.1.4.1.236.11.5.11.53.11.2.1.7.1."
+CONTADORES_POR_MODELO = {
+    "m432": {"impressao": [_TABELA_USO + n for n in ("3", "4", "7", "8")],
+             "copias":    [_TABELA_USO + n for n in ("11", "12", "15", "16")]},
+}

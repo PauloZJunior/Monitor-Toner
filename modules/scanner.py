@@ -15,7 +15,7 @@ from datetime import datetime
 
 from config import (OID_SYS_NAME, OID_SYS_DESCR, OID_SERIAL, OID_MAC, OID_MAC_ALT,
                     OID_HR_DEVICE_DESCR, OID_PRT_NAME, OID_RICOH_SERIAL, SNMP_MAX_WORKERS, OID_CONTADOR,
-                    CONTADORES_DETALHE)
+                    CONTADORES_DETALHE, CONTADORES_POR_MODELO)
 # Estes nomes continuam acessíveis como modules.scanner.<nome> (testes e outros módulos usam).
 from modules.descoberta import (            # noqa: F401
     _formatar_mac, _texto, _limpar_modelo, escolher_modelo, _respondeu,
@@ -125,11 +125,20 @@ def _modelo_do_snmp(v):
     return escolher_modelo(v) or ""
 
 
-def _contadores_detalhe(resultado, community, fabricante):
+def _tabela_detalhe(fabricante, modelo):
+    tabela = CONTADORES_DETALHE.get(fabricante)
+    if tabela:
+        return tabela
+    m = (modelo or "").lower()
+    return next((t for trecho, t in CONTADORES_POR_MODELO.items() if trecho in m), None)
+
+
+def _contadores_detalhe(resultado, community, fabricante, modelo=None):
     """Impressão e cópias separadas (Ricoh, Brother e Samsung/HP têm OIDs próprios). Cada função soma seus OIDs
     (simples + duplex...); a função só vale se todos eles responderam. Relatórios/fax o painel calcula pelo total."""
-    chave = fabricante if fabricante in CONTADORES_DETALHE else "samsung"     # "padrao" = Samsung/HP
-    tabela = CONTADORES_DETALHE[chave]
+    tabela = _tabela_detalhe(fabricante, modelo)
+    if not tabela:                                  # sem OID confiável (Samsung M4070FR e genéricos): só o Total
+        return
     oids = tabela["impressao"] + tabela["copias"]
     v = snmp_get_many(resultado["ip"], community, oids, timeout=TIMEOUT_PROBE, retries=0)
     for campo, destino in (("impressao", "contador_impressao"), ("copias", "contador_copias")):
@@ -253,9 +262,9 @@ def consultar_impressora(impressora):
         _serial_ricoh(resultado, community, falta, modelo)
 
         fabricante = detectar_fabricante(modelo)
-        if fabricante in ("ricoh", "brother", "epson", "padrao") and resultado.get("contador") is not None:
+        if _tabela_detalhe(fabricante, modelo) and resultado.get("contador") is not None:
             try:
-                _contadores_detalhe(resultado, community, fabricante)
+                _contadores_detalhe(resultado, community, fabricante, modelo)
             except Exception as e:                 # contador separado é um extra: nunca derruba a leitura do toner
                 logger.debug(f"Contadores detalhados {ip} falharam: {e}")
 
