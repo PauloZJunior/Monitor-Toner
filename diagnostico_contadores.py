@@ -9,7 +9,7 @@ as linhas com esses números aparecem marcadas com "<==", e é só mandar essa s
 Uso (no servidor):
     docker exec -i monitor-toner python3 diagnostico_contadores.py IP [community] [valores separados por vírgula]
 Exemplo:
-    docker exec -i monitor-toner python3 diagnostico_contadores.py 172.20.130.50 public 7516,1664,7,9187
+    docker exec -i monitor-toner python3 diagnostico_contadores.py 192.0.2.10 public 7516,1664,7,9187
 """
 import socket
 import sys

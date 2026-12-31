@@ -4,7 +4,7 @@ Diagnóstico SNMP de UMA impressora: mostra o que ela responde para cada OID usa
 e qual nível de toner o painel conseguiria ler. Útil quando uma impressora aparece sem dados.
 
 Uso (no servidor):
-    docker exec -i monitor-toner python3 diagnostico_snmp.py 172.20.130.237 [community]
+    docker exec -i monitor-toner python3 diagnostico_snmp.py 192.0.2.10 [community]
 """
 import sys
 
