@@ -11,6 +11,7 @@
 .custos-card-lbl{font-size:.72rem;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;margin-top:.15rem;}
 .custos-aviso{background:var(--medio-dim,rgba(240,180,41,.12));border:1px solid var(--medio,#f0b429);color:var(--text);border-radius:var(--radius-sm);padding:.55rem .8rem;font-size:.78rem;margin-bottom:.8rem;}
 .custos-aviso.hidden{display:none;}
+.custos-tabela th.hidden{display:none;}
 .custos-tabela-wrap{overflow:auto;border:1px solid var(--border);border-radius:var(--radius);max-height:42vh;}
 .custos-tabela{width:100%;border-collapse:collapse;font-size:.82rem;}
 .custos-tabela th{position:sticky;top:0;background:var(--bg3);text-align:left;font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;color:var(--text3);padding:.55rem .75rem;border-bottom:1px solid var(--border);}
