@@ -2,7 +2,7 @@
 routes/custos.py — Páginas impressas e custo por empresa, departamento, modelo ou impressora
 Blueprint: /custos
 
-GET    /custos/relatorio       ?de=&ate=&empresa=&departamento=&modelo=&agrupar=   → editor ou admin
+GET    /custos/relatorio       ?de=&ate=&empresa=&departamento=&modelo=&agrupar=&ordenar=(nome|paginas|custo)   → editor ou admin
 GET    /custos/relatorio.csv   (mesmos filtros)                                    → editor ou admin
 GET    /custos/precos          → preços por página e as datas de início             → editor ou admin
 POST   /custos/precos          → {modelo ('' = padrão), valor, desde}              → só administrador
@@ -26,7 +26,25 @@ def _filtros():
     a = request.args
     return dict(de=a.get("de"), ate=a.get("ate"), empresa=a.get("empresa") or None,
                 departamento=a.get("departamento") or None, modelo=a.get("modelo") or None,
-                agrupar=a.get("agrupar", "empresa"))
+                agrupar=a.get("agrupar", "empresa"), ordenar=a.get("ordenar", "nome"))
+
+
+def _so_etiqueta(campo):
+    """Valores (empresa, departamento ou modelo) usados apenas por impressoras de etiqueta: não entram nos filtros de custos."""
+    imps = database.listar_impressoras(apenas_ativas=False)
+    em_a4 = {i.get(campo) for i in imps if i.get("tipo") != "etiqueta"}
+    return {i.get(campo) for i in imps if i.get("tipo") == "etiqueta"} - em_a4
+
+
+@custos_bp.route("/filtros")
+@requer_papel("editor")
+def listar_filtros():
+    """Listas dos filtros do relatório, sem o que só existe em impressoras de etiqueta (elas não entram nos custos)."""
+    saida = {}
+    for tipo, campo in (("empresas", "empresa"), ("departamentos", "departamento"), ("modelos", "modelo")):
+        fora = _so_etiqueta(campo)
+        saida[tipo] = [i["nome"] for i in database.listar_itens(tipo) if i["nome"] not in fora]
+    return jsonify(saida)
 
 
 def _reais(v):
@@ -53,14 +71,18 @@ def baixar_csv():
     r = relatorio(**_filtros())
     saida = io.StringIO()
     w = csv.writer(saida, delimiter=";")
-    w.writerow([_ROTULO_AGRUPAR[r["agrupar"]], "Impressoras", "Impressão", "Cópias", "Relatórios", "Total de páginas",
-                "Contador total", "Custo (R$)", "% do custo"])
+    por_impressora = r["agrupar"] == "impressora"          # cada linha é 1 impressora: a coluna "Impressoras" não diz nada
+    def linha(grupo, n, impr, cop, rel, pag, cont, custo, pct):
+        cols = [grupo] + ([] if por_impressora else [n]) + [impr, cop, rel, pag, cont, custo, pct]
+        return cols
+    w.writerow(linha(_ROTULO_AGRUPAR[r["agrupar"]], "Impressoras", "Impressão", "Cópias", "Relatórios", "Total de páginas",
+                     "Contador total", "Custo (R$)", "% do custo"))
     for l in r["linhas"]:
-        w.writerow([_celula(l["grupo"]), l["impressoras"], l["impressao"], l["copias"], l["relatorios"], l["paginas"],
-                    l["contador"], _br(l["custo"]), _br(l["pct_custo"], 1)])
+        w.writerow(linha(_celula(l["grupo"]), l["impressoras"], l["impressao"], l["copias"], l["relatorios"], l["paginas"],
+                         l["contador"], _br(l["custo"]), _br(l["pct_custo"], 1)))
     t = r["total"]
-    w.writerow(["TOTAL", t["impressoras"], t["impressao"], t["copias"], t["relatorios"], t["paginas"], t["contador"],
-                _br(t["custo"]), ""])
+    w.writerow(linha("TOTAL", t["impressoras"], t["impressao"], t["copias"], t["relatorios"], t["paginas"], t["contador"],
+                     _br(t["custo"]), ""))
     nome = f"custos_{r['de']}_a_{r['ate']}.csv"
     return Response("\ufeff" + saida.getvalue(), mimetype="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f"attachment; filename={nome}"})

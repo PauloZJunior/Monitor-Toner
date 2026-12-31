@@ -7,6 +7,7 @@ placa, reset), o valor novo é tratado como páginas desde o reset. O custo usa 
 """
 import logging
 import threading
+import unicodedata
 from datetime import date, datetime
 
 from database import (
@@ -76,6 +77,19 @@ def periodo_padrao(hoje=None):
     return hoje.replace(day=1).isoformat(), hoje.isoformat()
 
 
+def _chave_nome(texto):
+    """Ordem alfabética sem diferenciar maiúsculas/minúsculas nem acentos."""
+    base = unicodedata.normalize("NFKD", texto or "")
+    return "".join(c for c in base if not unicodedata.combining(c)).casefold()
+
+
+ORDENACOES = {
+    "nome":    lambda l: (_chave_nome(l["grupo"]),),
+    "paginas": lambda l: (-l["paginas"], -l["custo"], _chave_nome(l["grupo"])),
+    "custo":   lambda l: (-l["custo"], -l["paginas"], _chave_nome(l["grupo"])),
+}
+
+
 def _delta(base, valor):
     """Páginas entre duas leituras do contador. Se ele diminuiu (reset/troca de placa), conta desde zero."""
     return valor - base if valor >= base else valor
@@ -88,7 +102,7 @@ def _data(texto):
         return None
 
 
-def relatorio(de=None, ate=None, empresa=None, departamento=None, modelo=None, agrupar="empresa"):
+def relatorio(de=None, ate=None, empresa=None, departamento=None, modelo=None, agrupar="empresa", ordenar="nome"):
     """Devolve {de, ate, agrupar, linhas, total, ...}. Datas 'AAAA-MM-DD' (padrão: mês atual)."""
     pd, pa = periodo_padrao()
     de, ate = _data(de) or pd, _data(ate) or pa
@@ -96,6 +110,8 @@ def relatorio(de=None, ate=None, empresa=None, departamento=None, modelo=None, a
         de, ate = ate, de
     if agrupar not in AGRUPAMENTOS:
         agrupar = "empresa"
+    if ordenar not in ORDENACOES:
+        ordenar = "nome"
 
     impressoras = {i["id"]: i for i in listar_impressoras(apenas_ativas=False)}
     filtros = {"empresa": empresa, "departamento": departamento, "modelo": modelo}
@@ -183,14 +199,14 @@ def relatorio(de=None, ate=None, empresa=None, departamento=None, modelo=None, a
                "contador": g["contador"], "sem_leitura": g["sem_leitura"], "impressao": g["impressao"],
                "copias": g["copias"], "relatorios": g["relatorios"], "com_detalhe": g["com_detalhe"]}
               for nome, g in grupos.items()]
-    linhas.sort(key=lambda l: (-l["custo"], -l["paginas"], l["grupo"].lower()))
+    linhas.sort(key=ORDENACOES[ordenar])
     total_custo = round(sum(l["custo"] for l in linhas), 2)
     total_pag = sum(l["paginas"] for l in linhas)
     for l in linhas:
         l["pct_custo"] = round(100 * l["custo"] / total_custo, 1) if total_custo else 0.0
         l["pct_paginas"] = round(100 * l["paginas"] / total_pag, 1) if total_pag else 0.0
     return {
-        "de": de, "ate": ate, "agrupar": agrupar,
+        "de": de, "ate": ate, "agrupar": agrupar, "ordenar": ordenar,
         "linhas": linhas,
         "total": {"impressoras": len(incluidas), "paginas": total_pag, "custo": total_custo,
                   "contador": sum(l["contador"] for l in linhas),

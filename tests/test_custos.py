@@ -270,3 +270,37 @@ def test_migracao_apaga_detalhe_antigo_exceto_ricoh_e_brother(tmp_path, monkeypa
     det = {l[0]: l for l in database.listar_leituras_detalhe()}
     assert a not in det and b in det
     assert [l[2] for l in database.listar_leituras() if l[0] == a] == [1000]            # o total não muda
+
+
+def test_ordenacao_alfabetica_por_padrao_e_por_paginas_ou_custo(banco):
+    database.criar_preco("", 0.10, "2026-01-01")
+    a = imp("Zebra", "10.0.0.1")
+    b = imp("árvore", "10.0.0.2")
+    c = imp("Mouse", "10.0.0.3")
+    database.salvar_contadores([(a, "2026-12-14", 100), (a, "2026-12-15", 150),    # 50 páginas
+                                (b, "2026-12-14", 100), (b, "2026-12-15", 110),    # 10
+                                (c, "2026-12-14", 100), (c, "2026-12-15", 400)])   # 300
+    nomes = lambda **k: [l["grupo"].split(" (")[0] for l in custos.relatorio("2026-12-15", "2026-12-15", agrupar="impressora", **k)["linhas"]]
+    assert nomes() == ["árvore", "Mouse", "Zebra"]                       # alfabética, sem ligar para acento/caixa
+    assert nomes(ordenar="paginas") == ["Mouse", "Zebra", "árvore"]
+    assert nomes(ordenar="custo") == ["Mouse", "Zebra", "árvore"]
+    assert nomes(ordenar="invalida") == ["árvore", "Mouse", "Zebra"]
+
+
+def test_filtros_de_custos_nao_trazem_o_que_so_existe_em_etiqueta(cli):
+    entrar_como(cli, "admin")
+    for t, n in (("modelos", "Brother A4"), ("modelos", "TSC ME240"), ("empresas", "Acme"), ("empresas", "SoEtiqueta")):
+        database.criar_item(t, n)
+    database.criar_impressora({"nome": "A4", "ip": "10.0.0.1", "modelo": "Brother A4", "empresa": "Acme"})
+    database.criar_impressora({"nome": "Et", "ip": "10.0.0.2", "tipo": "etiqueta", "modelo": "TSC ME240", "empresa": "SoEtiqueta"})
+    d = cli.get("/custos/filtros").get_json()
+    assert d["modelos"] == ["Brother A4"] and d["empresas"] == ["Acme"]
+
+
+def test_csv_por_impressora_nao_tem_coluna_impressoras(cli):
+    entrar_como(cli, "admin")
+    a = database.criar_impressora({"nome": "R", "ip": "10.0.0.1"})
+    database.salvar_contadores([(a, "2026-12-28", 1000), (a, "2026-12-29", 1060)])
+    texto = cli.get("/custos/relatorio.csv?de=2026-12-29&ate=2026-12-29&agrupar=impressora").get_data(as_text=True)
+    cab = texto.lstrip("\ufeff").splitlines()[0]
+    assert cab.startswith("Impressora;Impressão;Cópias") and "Impressoras" not in cab

@@ -190,7 +190,7 @@ document.addEventListener('DOMContentLoaded', function () {
   on('cPrecoForm', 'submit', function (e) { e.preventDefault(); salvarPreco(); });
   on('cPeriodo', 'change', function () { aplicarPeriodo(); carregarRelatorio(); });
   ['cDe', 'cAte'].forEach(id => on(id, 'change', function () { el_('cPeriodo').value = 'custom'; carregarRelatorio(); }));
-  ['cEmpresa', 'cDepartamento', 'cModelo', 'cAgrupar'].forEach(id => on(id, 'change', carregarRelatorio));
+  ['cEmpresa', 'cDepartamento', 'cModelo', 'cAgrupar', 'cOrdenar'].forEach(id => on(id, 'change', carregarRelatorio));
   // Auditoria
   on('btnAuditoria', 'click', abrirAuditoria);
   on('btnFecharAuditoria', 'click', fecharAuditoria);

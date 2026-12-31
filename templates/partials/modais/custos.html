@@ -34,6 +34,12 @@
             <option value="modelo">Modelo</option>
             <option value="impressora">Impressora</option>
           </select></span></label>
+        <label class="filtro-campo"><span>Ordenar por</span>
+          <span class="sel-wrap sel-wrap-full"><select class="sel sel-full" id="cOrdenar">
+            <option value="nome">Ordem alfabética</option>
+            <option value="paginas">Quantidade de páginas</option>
+            <option value="custo">Custo</option>
+          </select></span></label>
         <div class="filtro-campo filtro-acao">
           <button type="button" class="btn btn-ghost" id="btnCustosCsv">⬇ Exportar CSV</button>
         </div>
@@ -50,7 +56,7 @@
       <div class="custos-tabela-wrap">
         <table class="custos-tabela">
           <thead><tr>
-            <th id="cColuna">Empresa</th><th class="num">Impressoras</th><th class="num" title="Impressas pelo computador/rede (só modelos que informam, como Ricoh)">Impressão</th>
+            <th id="cColuna">Empresa</th><th class="num" id="cColImpressoras">Impressoras</th><th class="num" title="Impressas pelo computador/rede (só modelos que informam, como Ricoh)">Impressão</th>
             <th class="num" title="Cópias feitas no equipamento (só modelos que informam, como Ricoh)">Cópias</th>
             <th class="num" title="O que sobra do total: relatórios, fax etc. (só modelos que informam)">Relatórios</th>
             <th class="num" title="Todas as páginas do período, de qualquer modelo">Total</th>

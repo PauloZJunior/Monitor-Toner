@@ -89,21 +89,21 @@ export function custosAberto() {
 
 // ── filtros ──
 async function carregarListas() {
-  const [emp, dep, mod] = await Promise.all(['empresas', 'departamentos', 'modelos']
-    .map(t => chamar(`/gerenciar/cadastros/${t}`)));
-  const preencher = (id, r, todos) => {
+  // filtros sem o que só existe em impressoras de etiqueta (elas não entram nos custos)
+  const r = await chamar('/custos/filtros');
+  const listas = r.ok ? r.data : { empresas: [], departamentos: [], modelos: [] };
+  const preencher = (id, itens, todos) => {
     const sel = el(id), atual = sel.value;
-    const itens = r.ok ? r.data.itens.map(i => i.nome) : [];
     sel.innerHTML = `<option value="">${todos}</option>` +
       itens.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
     sel.value = itens.includes(atual) ? atual : '';
   };
-  preencher('cEmpresa', emp, 'Todas');
-  preencher('cDepartamento', dep, 'Todos');
-  preencher('cModelo', mod, 'Todos');
+  preencher('cEmpresa', listas.empresas, 'Todas');
+  preencher('cDepartamento', listas.departamentos, 'Todos');
+  preencher('cModelo', listas.modelos, 'Todos');
   const sel = el('pModelo');
   sel.innerHTML = '<option value="">Padrão (todos os modelos)</option>' +
-    (mod.ok ? mod.data.itens.map(i => `<option value="${esc(i.nome)}">${esc(i.nome)}</option>`).join('') : '');
+    listas.modelos.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
 }
 
 export function aplicarPeriodo() {
@@ -121,6 +121,7 @@ export function montarQueryCustos() {
     if (el(id).value) p.set(campo, el(id).value);
   }
   p.set('agrupar', el('cAgrupar').value);
+  p.set('ordenar', el('cOrdenar').value);
   return p.toString();
 }
 
@@ -142,6 +143,9 @@ export async function carregarRelatorio() {
 
 export function desenharRelatorio(d) {
   el('cColuna').textContent = ROTULO_AGRUPAR[d.agrupar] || 'Grupo';
+  const porImpressora = d.agrupar === 'impressora';       // cada linha é 1 impressora: a coluna "Impressoras" não diz nada
+  el('cColImpressoras').classList.toggle('hidden', porImpressora);
+  const colunaImpressoras = (n) => porImpressora ? '' : `<td class="num">${NUM.format(n)}</td>`;
   el('cTotalCusto').textContent = BRL.format(d.total.custo);
   el('cTotalPaginas').textContent = NUM.format(d.total.paginas);
   el('cTotalImpressoras').textContent = NUM.format(d.total.impressoras);
@@ -160,7 +164,7 @@ export function desenharRelatorio(d) {
   el('cLinhas').innerHTML = d.linhas.length ? d.linhas.map(l => `
     <tr>
       <td>${esc(l.grupo)}${l.sem_preco ? '<span class="custos-sem-preco" title="Há páginas sem preço definido">sem preço</span>' : ''}</td>
-      <td class="num">${NUM.format(l.impressoras)}</td>
+      ${colunaImpressoras(l.impressoras)}
       <td class="num">${l.com_detalhe ? NUM.format(l.impressao) : '—'}</td>
       <td class="num">${l.com_detalhe ? NUM.format(l.copias) : '—'}</td>
       <td class="num">${l.com_detalhe ? NUM.format(l.relatorios) : '—'}</td>
@@ -168,8 +172,8 @@ export function desenharRelatorio(d) {
       <td class="num">${NUM.format(l.contador || 0)}${l.sem_leitura ? `<span class="custos-sem-preco" title="Ainda sem nenhuma leitura do contador por SNMP">${l.sem_leitura > 1 || d.agrupar !== 'impressora' ? l.sem_leitura + ' sem leitura' : 'sem leitura'}</span>` : ''}</td>
       <td class="num">${BRL.format(l.custo)}</td>
       <td class="barra-col"><div class="custos-barra" title="${l.pct_custo.toLocaleString('pt-BR')}%"><span style="width:${max ? Math.round(100 * l.pct_custo / max) : 0}%"></span></div></td>
-    </tr>`).join('') : '<tr><td colspan="9" class="custos-vazio">Nenhuma impressora com esses filtros.</td></tr>';
-  el('cRodape').innerHTML = d.linhas.length ? `<tr><td>Total</td><td class="num">${NUM.format(d.total.impressoras)}</td>
+    </tr>`).join('') : `<tr><td colspan="${porImpressora ? 8 : 9}" class="custos-vazio">Nenhuma impressora com esses filtros.</td></tr>`;
+  el('cRodape').innerHTML = d.linhas.length ? `<tr><td>Total</td>${colunaImpressoras(d.total.impressoras)}
       <td class="num">${d.com_detalhe ? NUM.format(d.total.impressao) : '—'}</td><td class="num">${d.com_detalhe ? NUM.format(d.total.copias) : '—'}</td>
       <td class="num">${d.com_detalhe ? NUM.format(d.total.relatorios) : '—'}</td>
       <td class="num"><strong>${NUM.format(d.total.paginas)}</strong></td><td class="num">${NUM.format(d.total.contador || 0)}</td>
